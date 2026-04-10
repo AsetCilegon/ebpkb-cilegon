@@ -1,0 +1,2765 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem BPKB - Pemkot Cilegon</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for Excel Import/Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- jsPDF for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <!-- LocalForage for Persistent File Storage (Support >50MB IndexDB) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/localforage/1.10.0/localforage.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; transition: background 0.3s ease; }
+        
+        .bg-kem-primary { background-color: #1e3a8a; }
+        .bg-kem-gradient { background: linear-gradient(135deg, #1e3a8a 0%, #4338ca 100%); }
+        .text-kem-primary { color: #1e3a8a; }
+        
+        .active-nav { background: rgba(255, 255, 255, 0.15); border-left: 4px solid #fbbf24; color: white; font-weight: 700; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scroll:hover::-webkit-scrollbar-thumb { background: #94a3b8; }
+        
+        .modal-enter { animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.95) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        
+        .cb-custom { @apply w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer; }
+        
+        .login-bg { 
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            background-image: radial-gradient(circle at 100% 100%, rgba(255,255,255,0.05) 0%, transparent 50%), linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            background-size: cover; background-position: center;
+        }
+        .glass-panel { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(20px); }
+        
+        .marquee-container {
+            background: linear-gradient(90deg, #1e293b 0%, #0f172a 50%, #1e293b 100%);
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
+            overflow: hidden; white-space: nowrap; width: 100%; display: flex; align-items: center;
+        }
+        .animate-marquee { display: inline-block; padding-left: 100%; animation: marquee 25s linear infinite; }
+        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+        .icon-3d {
+            filter: drop-shadow(2px 3px 2px rgba(0,0,0,0.4));
+            transform: perspective(100px) translateZ(0px);
+            transition: transform 0.2s ease;
+        }
+        .icon-3d:hover {
+            transform: perspective(100px) translateZ(5px) scale(1.1);
+            filter: drop-shadow(3px 5px 4px rgba(0,0,0,0.5));
+        }
+    </style>
+</head>
+<body class="overflow-hidden bg-cover bg-center text-slate-800 flex flex-col h-screen" id="app-body">
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen" class="fixed inset-0 z-[999] login-bg flex items-center justify-center p-4">
+    <button onclick="downloadManual('opd')" class="absolute top-6 right-6 text-white bg-white/10 hover:bg-white/20 backdrop-blur-md px-5 py-2.5 rounded-2xl font-bold text-sm shadow-xl transition-all border border-white/20 flex items-center gap-2 z-[1000] hover:scale-105">
+        <i class="fas fa-book icon-3d text-amber-400"></i> Panduan Sistem
+    </button>
+
+    <div class="glass-panel rounded-3xl shadow-2xl w-full max-w-5xl flex overflow-hidden min-h-[550px] border border-white/20">
+        <div class="w-1/2 bg-kem-primary p-12 text-white flex flex-col justify-center relative hidden md:flex overflow-hidden">
+            <div class="absolute -right-20 -top-20 w-64 h-64 bg-blue-600 rounded-full mix-blend-multiply filter blur-3xl opacity-50"></div>
+            <div class="absolute -left-20 -bottom-20 w-64 h-64 bg-blue-900 rounded-full mix-blend-multiply filter blur-3xl opacity-50"></div>
+            
+            <img id="login-logo" src="https://upload.wikimedia.org/wikipedia/commons/d/de/Lambang_Kota_Cilegon.png" alt="Logo Cilegon" class="w-28 h-28 object-contain drop-shadow-2xl mb-8 relative z-10 mx-auto transition-all icon-3d">
+            <div class="text-center relative z-10">
+                <h1 class="text-3xl font-extrabold mb-2 tracking-tight">SISTEM PEMINJAMAN BPKB KENDARAAN DINAS</h1>
+                <h2 class="text-2xl font-medium text-blue-200 mb-6">Pemerintah Kota Cilegon</h2>
+                <h2 class="text-xl font-small text-amber-300 mb-4">"Tertib administrasi adalah benteng utama dalam pengamanan Barang Milik Daerah"</h2>
+                <h3 class="text-lg font-small text-amber-200 mb-4">BIDANG ASET DAERAH PEMERINTAH KOTA CILEGON</h3>
+                <div class="w-16 h-1 bg-amber-400 mx-auto mb-6 rounded-full shadow-md"></div>
+            </div>
+        </div>
+        <div class="w-full md:w-1/2 p-8 md:p-14 flex flex-col justify-center relative bg-white">
+            <div class="mb-8">
+                <h3 class="text-3xl font-extrabold text-slate-800 tracking-tight">Selamat Datang</h3>
+                <p class="text-slate-500 mt-2 font-medium">Silakan masuk untuk mengelola aset kendaraan.</p>
+            </div>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-2 tracking-wide">Tahun Anggaran</label>
+                    <div class="relative">
+                        <i class="fas fa-calendar-alt absolute left-4 top-3.5 text-slate-400 icon-3d"></i>
+                        <input type="number" id="login-year" class="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-xl outline-none focus:border-kem-primary focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium bg-slate-50" placeholder="Contoh: 2026">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-2 tracking-wide">Username</label>
+                    <div class="relative">
+                        <i class="fas fa-user absolute left-4 top-3.5 text-slate-400 icon-3d"></i>
+                        <input type="text" id="login-user" class="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-xl outline-none focus:border-kem-primary focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium bg-slate-50" placeholder="Masukkan username">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-2 tracking-wide">Kata Sandi</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-4 top-3.5 text-slate-400 icon-3d"></i>
+                        <input type="password" id="login-pass" class="w-full pl-11 pr-12 py-3 border border-slate-300 rounded-xl outline-none focus:border-kem-primary focus:ring-2 focus:ring-blue-100 transition-all text-sm font-medium bg-slate-50" placeholder="••••••••">
+                        <button type="button" onclick="togglePassword('login-pass', 'login-eye')" class="absolute right-4 top-3.5 text-slate-400 hover:text-slate-600 focus:outline-none">
+                            <i id="login-eye" class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <button onclick="doLogin()" class="w-full py-3.5 bg-kem-primary text-white rounded-xl font-bold shadow-lg shadow-blue-900/20 hover:bg-blue-800 hover:-translate-y-0.5 transition-all mt-4 text-sm tracking-wide">
+                    MASUK KE SISTEM <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="flex flex-1 w-full hidden relative overflow-hidden" id="main-wrapper">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="w-72 bg-kem-primary text-white flex flex-col shadow-2xl z-30 transition-all duration-300 absolute md:relative h-full -translate-x-full md:translate-x-0 shrink-0 pb-8">
+        <div class="p-5 flex items-center gap-4 border-b border-blue-800/50 bg-blue-900/20">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/d/de/Lambang_Kota_Cilegon.png" alt="Logo" class="w-11 h-11 object-contain drop-shadow-lg transition-all icon-3d" id="sidebar-logo">
+            <div id="app-title-container" class="cursor-pointer select-none">
+                <h1 class="font-extrabold text-xl leading-tight tracking-tight drop-shadow-md">E-BPKB</h1>
+                <p class="text-[10px] text-amber-400 uppercase tracking-wider font-bold mt-0.5">Pemkot Cilegon</p>
+            </div>
+            <button onclick="toggleSidebar()" class="ml-auto text-blue-200 hover:text-white p-2 md:hidden"><i class="fas fa-times text-xl"></i></button>
+        </div>
+
+        <nav class="flex-1 py-4 space-y-1 overflow-y-auto custom-scroll px-3">
+            <p class="px-4 text-[10px] font-bold text-blue-300/70 uppercase tracking-widest mb-3 mt-2">Menu Utama</p>
+            <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                <i class="fas fa-home w-5 text-center text-lg icon-3d"></i> Dashboard
+            </button>
+            <button onclick="navigate('inventory')" id="nav-inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                <i class="fas fa-car w-5 text-center text-lg icon-3d"></i> Daftar BPKB Kendaraan
+            </button>
+            <button onclick="navigate('loan')" id="nav-loan" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                <i class="fas fa-handshake w-5 text-center text-lg icon-3d"></i> Transaksi Peminjaman
+            </button>
+            <button onclick="navigate('update-doc')" id="nav-update-doc" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                <i class="fas fa-file-invoice w-5 text-center text-lg icon-3d"></i> Update Pajak & BAST
+            </button>
+            
+            <p class="px-4 text-[10px] font-bold text-blue-300/70 uppercase tracking-widest mb-3 mt-6">Laporan & Cetak</p>
+            <button onclick="navigate('reports')" id="nav-reports" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                <i class="fas fa-file-pdf w-5 text-center text-lg icon-3d text-red-300"></i> Laporan Kendaraan
+            </button>
+            
+            <!-- Menu Khusus Admin/Super Admin -->
+            <div id="admin-menus" class="hidden mt-6">
+                <p class="px-4 text-[10px] font-bold text-amber-400/80 uppercase tracking-widest mb-3">Sistem & Pengaturan</p>
+                <button onclick="navigate('accounts')" id="nav-accounts" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                    <i class="fas fa-users-cog w-5 text-center text-lg icon-3d text-teal-300"></i> Manajemen Organisasi
+                </button>
+                <button onclick="navigate('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm text-blue-100 hover:bg-blue-800/50">
+                    <i class="fas fa-database w-5 text-center text-lg icon-3d text-amber-300"></i> Pengaturan & Database
+                </button>
+            </div>
+        </nav>
+
+        <div class="p-4 bg-blue-950/60 border-t border-blue-800/50 backdrop-blur-md relative z-10">
+            <div class="flex items-center gap-3">
+                <div class="relative group cursor-pointer shrink-0" onclick="document.getElementById('profile-upload').click()" title="Ubah Foto Profil">
+                    <img id="user-avatar" src="" class="w-11 h-11 rounded-full object-cover shadow-inner border-2 border-blue-600 group-hover:opacity-60 transition-opacity">
+                    <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100"><i class="fas fa-camera text-white text-sm drop-shadow-md"></i></div>
+                    <input type="file" id="profile-upload" class="hidden" accept="image/*" onchange="updateProfilePic(this)">
+                </div>
+                <div class="flex-1 overflow-hidden">
+                    <p class="text-xs font-bold truncate text-white tracking-wide" id="current-user-name">Memuat...</p>
+                    <p class="text-[10px] font-medium text-blue-300 truncate uppercase" id="current-user-role">Memuat...</p>
+                </div>
+                <button onclick="doLogout()" class="w-9 h-9 rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all shrink-0 icon-3d" title="Keluar dari Sistem">
+                    <i class="fas fa-power-off"></i>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col min-w-0 relative h-full overflow-hidden bg-slate-50/50">
+        <!-- Header -->
+        <header class="h-16 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between z-20 shrink-0 shadow-sm relative">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="text-slate-500 hover:text-kem-primary text-xl p-1 focus:outline-none"><i class="fas fa-bars"></i></button>
+                <h2 id="view-title" class="text-lg font-extrabold text-slate-800 tracking-tight hidden sm:block uppercase">Dashboard</h2>
+            </div>
+            
+            <div class="flex items-center gap-5">
+                <div id="admin-view-switcher" class="hidden items-center gap-2 border-r pr-4 border-slate-200">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide"><i class="fas fa-filter text-kem-primary mr-1"></i> Filter OPD:</label>
+                    <input list="header-opd-filter-list" id="header-opd-filter" onchange="changeViewAsOpd(this.value)" placeholder="-- Seluruh Instansi --" class="text-xs font-bold px-2 py-1.5 rounded-lg border border-slate-300 outline-none w-48 bg-slate-50 focus:border-kem-primary focus:ring-1 focus:ring-kem-primary transition-all">
+                    <datalist id="header-opd-filter-list"></datalist>
+                </div>
+
+                <div class="hidden md:flex items-center gap-2">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">TA:</label>
+                    <div class="relative">
+                        <input list="app-year-list" id="app-year-input" onchange="changeAppYear(this.value)" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 outline-none w-24 text-center bg-slate-50 focus:border-kem-primary focus:ring-1 focus:ring-kem-primary transition-all">
+                        <datalist id="app-year-list">
+                            <option value="2024"><option value="2025"><option value="2026"><option value="2027"><option value="2028">
+                        </datalist>
+                    </div>
+                </div>
+
+                <div class="hidden lg:flex items-center gap-2 px-4 py-1.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-600 shadow-inner">
+                    <i class="far fa-clock text-kem-primary"></i>
+                    <span id="header-date-time" class="text-[11px] font-bold tracking-wider uppercase">Memuat waktu...</span>
+                </div>
+
+                <div class="relative group border-l pl-5 border-slate-200">
+                    <button class="relative p-2 text-slate-400 hover:text-kem-primary transition-colors focus:outline-none" onclick="toggleNotif()">
+                        <i class="fas fa-bell text-xl icon-3d"></i>
+                        <span id="notif-badge" class="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white hidden animate-pulse"></span>
+                    </button>
+                    
+                    <div id="notif-dropdown" class="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.2)] border border-slate-100 hidden flex-col z-50 overflow-hidden transform origin-top-right transition-all">
+                        <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                            <h4 class="font-bold text-sm text-slate-800"><i class="fas fa-bell text-kem-primary mr-2"></i>Notifikasi Cepat</h4>
+                            <span class="text-[10px] bg-slate-200 text-slate-600 px-2 py-1 rounded font-bold" id="notif-count">0</span>
+                        </div>
+                        <div class="max-h-80 overflow-y-auto p-2 space-y-1 custom-scroll bg-white" id="notif-list"></div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div id="main-content" class="flex-1 overflow-y-auto p-4 md:p-6 custom-scroll pb-16">
+            <!-- Dynamic Views Here -->
+        </div>
+
+        <!-- Running Text Modern -->
+        <div class="w-full marquee-container text-white z-40 h-10 flex items-center shrink-0 border-t-2 border-amber-400 absolute bottom-0 left-0">
+            <div class="animate-marquee text-[12px] font-bold uppercase tracking-widest leading-none pt-1">
+                <span class="text-amber-400"><i class="fas fa-bullhorn mr-2 animate-pulse"></i> PENGUMUMAN SISTEM:</span> LINDUNGI ASET DAERAH DENGAN PENDATAAN YANG TERTIB DAN AKURAT. PASTIKAN DATA MASA BERLAKU PAJAK, STNK, DAN DOKUMEN FISIK BPKB SELALU DIPERBARUI! <span class="mx-8 text-blue-400">|</span> <span class="text-emerald-400"><i class="fas fa-shield-alt mr-2"></i> GUNAKAN FITUR IMPORT UNTUK MEMPERMUDAH INPUT DATA MASSAL.</span>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Global Modal Overlay -->
+<div id="modal-overlay" class="fixed inset-0 bg-slate-900/70 hidden items-center justify-center z-[100] p-4 backdrop-blur-sm transition-opacity">
+    <div id="modal-content-wrapper" class="bg-white rounded-2xl w-full max-w-6xl max-h-[95vh] flex flex-col shadow-2xl modal-enter overflow-hidden border border-slate-200">
+        <!-- Dynamic Content -->
+    </div>
+</div>
+
+<!-- Global Toast Notification -->
+<div id="toast" class="fixed bottom-16 right-6 flex items-center gap-3 px-5 py-3.5 bg-slate-800 text-white rounded-xl shadow-2xl transform transition-all translate-y-40 z-[200] max-w-md font-medium border-l-4">
+    <i id="toast-icon" class="fas fa-info-circle text-lg shrink-0"></i>
+    <span id="toast-msg" class="text-sm">Notifikasi</span>
+</div>
+
+<script>
+    // --- GLOBAL STATE & PERSISTENCE ---
+    const DEFAULT_ACCOUNTS = [
+        { kode: '0.00', nama: 'Super Administrator', role: 'super_admin', username: 'pengamanan', password: 'aset2026', hp: '-', email: 'super@cilegon.go.id', parentOpd: null, permissions: { inventory: {view:true, add:true, edit:true, del:true, print:true, imp:true}, loan: {view:true, add:true, edit:true, del:true, print:true, imp:true}, update: {view:true, add:true, edit:true, del:true, print:true, imp:true}, report: {view:true, add:true, edit:true, del:true, print:true, imp:true} } },
+        { kode: '5.02', nama: 'Bidang Aset Daerah Kota Cilegon', role: 'admin', username: 'admin', password: 'aset2026', hp: '08123456789', email: 'aset@cilegon.go.id', parentOpd: null, permissions: { inventory: {view:true, add:true, edit:true, del:true, print:true, imp:true}, loan: {view:true, add:true, edit:true, del:true, print:true, imp:true}, update: {view:true, add:true, edit:true, del:true, print:true, imp:true}, report: {view:true, add:true, edit:true, del:true, print:true, imp:true} } },
+        { kode: '1.01', nama: 'Dinas Pendidikan dan Kebudayaan', role: 'opd', username: 'opd', password: 'opd', hp: '0811111111', email: 'disdik@cilegon.go.id', parentOpd: null, permissions: { inventory: {view:true, add:true, edit:true, del:false, print:true, imp:false}, loan: {view:true, add:true, edit:true, del:false, print:true, imp:false}, update: {view:true, add:true, edit:true, del:false, print:true, imp:false}, report: {view:true, add:false, edit:false, del:false, print:true, imp:false} } },
+        { kode: '1.01.01', nama: 'UPTD SMPN 1 Cilegon', role: 'upb', username: 'upb', password: 'upb', hp: '082222222', email: 'smp1@cilegon.go.id', parentOpd: '1.01', permissions: { inventory: {view:true, add:true, edit:true, del:false, print:true, imp:false}, loan: {view:true, add:true, edit:true, del:false, print:true, imp:false}, update: {view:true, add:true, edit:true, del:false, print:true, imp:false}, report: {view:true, add:false, edit:false, del:false, print:true, imp:false} } }
+    ];
+
+    let state = {
+        isLoggedIn: false,
+        loginYear: new Date().getFullYear().toString(),
+        currentUser: null,
+        viewAsOpd: '', 
+        accounts: [...DEFAULT_ACCOUNTS],
+        activePage: 'dashboard',
+        settings: { appLogo: 'https://upload.wikimedia.org/wikipedia/commons/d/de/Lambang_Kota_Cilegon.png', appBg: '' },
+        logs: [],
+        vehicles: [],
+        loans: []
+    };
+
+    let pages = { inv: 1, loan: 1, upd: 1, rep: 1, log: 1, accounts: 1 };
+    const itemsPerPage = 10;
+
+    function saveState() {
+        try {
+            // Pangkas log agar tidak terlalu berat untuk LocalStorage (Limit 5MB)
+            if (state.logs.length > 300) { state.logs = state.logs.slice(0, 300); }
+            localStorage.setItem('ebpkb_state', JSON.stringify(state));
+        } catch (e) {
+            console.error('Storage full:', e);
+            toast('Peringatan: Penyimpanan browser penuh! Silakan masuk ke Pengaturan dan bersihkan Log/Data.', 'warning');
+        }
+    }
+
+    function loadState() {
+        const saved = localStorage.getItem('ebpkb_state');
+        if(saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                state = { ...state, ...parsed };
+                state.viewAsOpd = ''; 
+                if(state.accounts) {
+                    state.accounts.forEach(a => {
+                        if(a.permissions && typeof a.permissions.inventory === 'undefined') {
+                            const old = a.permissions;
+                            a.permissions = {
+                                inventory: { view: true, add: old.add||false, edit: old.edit||false, del: old.del||false, print: old.print||false, imp: old.imp||false },
+                                loan: { view: true, add: old.add||false, edit: old.edit||false, del: old.del||false, print: old.print||false, imp: old.imp||false },
+                                update: { view: true, add: old.add||false, edit: old.edit||false, del: old.del||false, print: old.print||false, imp: old.imp||false },
+                                report: { view: true, add: false, edit: false, del: old.del||false, print: old.print||false, imp: false }
+                            };
+                        }
+                    });
+                }
+            } catch(e) { console.error('Corrupted state', e); }
+        }
+    }
+
+    function hasPerm(action, module = 'inventory') {
+        if(!state.currentUser) return false;
+        if(['admin', 'super_admin'].includes(state.currentUser.role)) return true;
+        if(state.currentUser.permissions && state.currentUser.permissions[module]) {
+            return state.currentUser.permissions[module][action] === true;
+        }
+        return false;
+    }
+
+    function getAccessibleLoans() {
+        const isAdmin = ['admin', 'super_admin'].includes(state.currentUser.role);
+        if (isAdmin) {
+            if (state.viewAsOpd) return state.loans.filter(l => l.kodeOpd.startsWith(state.viewAsOpd));
+            return state.loans;
+        }
+        if (state.currentUser.role === 'opd') return state.loans.filter(l => l.kodeOpd.startsWith(state.currentUser.kode));
+        if (state.currentUser.role === 'upb') return state.loans.filter(l => l.kodeOpd === state.currentUser.kode);
+        return [];
+    }
+
+    function parseExcelDate(dateVal) {
+        if (!dateVal) return '';
+        if (typeof dateVal === 'number') {
+            const date = new Date(Math.round((dateVal - 25569) * 86400 * 1000));
+            return date.toISOString().split('T')[0];
+        }
+        if (typeof dateVal === 'string') {
+            const parts = dateVal.split(/[\/\-]/);
+            if (parts.length === 3) {
+                let d = parts[0].padStart(2, '0');
+                let m = parts[1].padStart(2, '0');
+                let y = parts[2];
+                if (y.length === 2) y = "20" + y; 
+                if(d.length <= 2 && m.length <= 2 && y.length === 4) return `${y}-${m}-${d}`;
+            }
+            if(dateVal.match(/^\d{4}-\d{2}-\d{2}$/)) return dateVal;
+        }
+        return '';
+    }
+
+    function formatDateID(dateString) {
+        if(!dateString) return '-';
+        const d = new Date(dateString);
+        if(isNaN(d)) return dateString; 
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth()+1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+
+    const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const ROMANS = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+
+    function togglePassword(inputId, iconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+        if (input.type === "password") { input.type = "text"; icon.classList.replace("fa-eye", "fa-eye-slash"); } 
+        else { input.type = "password"; icon.classList.replace("fa-eye-slash", "fa-eye"); }
+    }
+
+    // FIX 2: Perbaikan convert base64 agar browser online tidak error
+    function createBlobUrl(base64Data, fallbackMime = 'application/pdf') {
+        if(!base64Data) return '';
+        try {
+            let base64String = base64Data;
+            let mimeType = fallbackMime;
+
+            if(base64Data.includes(';base64,')) {
+                const parts = base64Data.split(';base64,');
+                mimeType = parts[0].split(':')[1];
+                base64String = parts[1];
+            }
+
+            const byteCharacters = atob(base64String);
+            const byteArrays = [];
+            for (let offset = 0; offset < byteCharacters.length; offset += 512) {
+                const slice = byteCharacters.slice(offset, offset + 512);
+                const byteNumbers = new Array(slice.length);
+                for (let i = 0; i < slice.length; i++) { byteNumbers[i] = slice.charCodeAt(i); }
+                byteArrays.push(new Uint8Array(byteNumbers));
+            }
+            const blob = new Blob(byteArrays, {type: mimeType});
+            return URL.createObjectURL(blob);
+        } catch(e) { 
+            console.error("Blob URL Error", e); 
+            return base64Data; // fallback
+        } 
+    }
+
+    // FIX 1: Hapus setTimeout agar fungsi klik unduh di browser online tidak diblokir PopUp Blocker
+    function downloadFileWithPrompt(dataStr, fileName, modulName) {
+        toast(`File ${fileName} sedang diunduh...`, 'info');
+        
+        // Cek jika dataStr berupa base64 panjang (PDF/Excel), convert ke Blob URL demi keamanan browser (menghindari URL Too Long Error)
+        let finalUrl = dataStr;
+        if(dataStr.startsWith('data:') && dataStr.length > 50000) {
+            finalUrl = createBlobUrl(dataStr);
+        }
+
+        const a = document.createElement('a');
+        a.href = finalUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        
+        // Optional: Revoke object URL setelah unduhan selesai jika itu blob
+        if(finalUrl.startsWith('blob:')) {
+            setTimeout(() => URL.revokeObjectURL(finalUrl), 10000);
+        }
+    }
+
+    async function handleFileSave(inputId, filePrefix) {
+        const el = document.getElementById(inputId);
+        if(el && el.files.length > 0) {
+            const file = el.files[0];
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const base64 = e.target.result;
+                    const keyId = `FILE_${filePrefix}_${Date.now()}`;
+                    await localforage.setItem(keyId, base64);
+                    resolve(keyId); 
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        return null;
+    }
+
+    function toast(msg, type = 'info') {
+        const el = document.getElementById('toast');
+        const icon = document.getElementById('toast-icon');
+        document.getElementById('toast-msg').innerHTML = msg;
+        el.className = `fixed bottom-16 right-6 flex items-center gap-3 px-5 py-4 text-white rounded-xl shadow-2xl transform transition-all z-[200] max-w-md font-medium border-l-4`;
+        
+        if(type === 'success') { el.classList.add('bg-slate-800', 'border-emerald-500'); icon.className = 'fas fa-check-circle text-emerald-400 text-xl shrink-0 icon-3d'; }
+        else if(type === 'error') { 
+            el.classList.add('bg-red-900', 'border-red-500'); 
+            icon.className = 'fas fa-exclamation-triangle text-red-400 text-xl shrink-0 animate-bounce icon-3d'; 
+            msg = `<b>PERINGATAN KESALAHAN!</b><br><span class="text-xs font-normal text-red-100">${msg}</span>`;
+            document.getElementById('toast-msg').innerHTML = msg;
+        }
+        else if(type === 'warning') {
+            el.classList.add('bg-amber-900', 'border-amber-500'); icon.className = 'fas fa-exclamation-circle text-amber-400 text-xl shrink-0 icon-3d'; 
+        }
+        else { el.classList.add('bg-slate-800', 'border-blue-500'); icon.className = 'fas fa-info-circle text-blue-400 text-xl shrink-0 icon-3d'; }
+        
+        el.classList.remove('translate-y-40');
+        setTimeout(() => el.classList.add('translate-y-40'), type==='error'? 5500 : 4000);
+    }
+
+    // --- INIT ---
+    window.onload = () => {
+        localforage.config({ name: 'EBPKB_Cilegon', storeName: 'file_uploads', description: 'Penyimpanan File Scan BPKB' });
+        loadState();
+        document.getElementById('login-year').value = state.loginYear || new Date().getFullYear();
+        document.getElementById('app-year-input').value = state.loginYear || new Date().getFullYear();
+        applyVisualSettings();
+        
+        if(state.isLoggedIn && state.currentUser) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-wrapper').classList.remove('hidden');
+            setupUserUI();
+            navigate(state.activePage || 'dashboard');
+        }
+        
+        setInterval(updateClock, 1000); updateClock();
+    };
+
+    function applyVisualSettings() {
+        const logo = state.settings.appLogo || 'https://upload.wikimedia.org/wikipedia/commons/d/de/Lambang_Kota_Cilegon.png';
+        document.getElementById('sidebar-logo').src = logo;
+        document.getElementById('login-logo').src = logo;
+        const bg = state.settings.appBg;
+        if(bg) {
+            document.querySelector('.login-bg').style.backgroundImage = `linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(30,58,138,0.8) 100%), url('${bg}')`;
+            document.getElementById('app-body').style.backgroundImage = `url('${bg}')`;
+        } else {
+            document.querySelector('.login-bg').style.backgroundImage = '';
+            document.getElementById('app-body').style.backgroundImage = '';
+        }
+    }
+
+    function logAction(actionStr) {
+        state.logs.unshift({ time: formatDateID(new Date()) + " " + new Date().toLocaleTimeString('id-ID'), user: state.currentUser.nama, action: actionStr });
+        saveState();
+    }
+
+    function updateClock() {
+        const now = new Date();
+        const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+        document.getElementById('header-date-time').innerText = `${days[now.getDay()]}, ${formatDateID(now)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    }
+
+    // --- AUTHENTICATION ---
+    function doLogin() {
+        const user = document.getElementById('login-user').value.trim();
+        const pass = document.getElementById('login-pass').value.trim();
+        const year = document.getElementById('login-year').value;
+
+        if (!year) return toast('Harap masukkan Tahun Anggaran!', 'error');
+
+        let foundAccount = state.accounts.find(a => (a.username || '').trim() === user && (a.password || '').trim() === pass);
+
+        if(foundAccount) {
+            state.isLoggedIn = true;
+            state.loginYear = year;
+            state.currentUser = foundAccount;
+            state.viewAsOpd = '';
+            document.getElementById('app-year-input').value = year;
+            
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-wrapper').classList.remove('hidden');
+            
+            setupUserUI();
+            logAction('Login ke dalam sistem');
+            toast(`Selamat datang di Tahun Anggaran ${year}`, 'success');
+            checkNotifications();
+            navigate('dashboard');
+        } else {
+            toast('Username atau Kata Sandi salah! Pastikan kapitalisasi huruf sesuai.', 'error');
+        }
+    }
+
+    function setupUserUI() {
+        document.getElementById('current-user-name').innerText = state.currentUser.nama;
+        let roleName = state.currentUser.role.replace('_', ' ');
+        document.getElementById('current-user-role').innerText = `Role: ${roleName}`;
+        
+        const savedImg = localStorage.getItem(`avatar_${state.currentUser.kode}`);
+        document.getElementById('user-avatar').src = savedImg || `https://ui-avatars.com/api/?name=${encodeURIComponent(state.currentUser.nama)}&background=fbbf24&color=1e3a8a`;
+        
+        if(['admin', 'super_admin'].includes(state.currentUser.role)) {
+            document.getElementById('admin-menus').classList.remove('hidden');
+            document.getElementById('admin-view-switcher').classList.add('flex');
+            document.getElementById('admin-view-switcher').classList.remove('hidden');
+            
+            const switcherDatalist = document.getElementById('header-opd-filter-list');
+            switcherDatalist.innerHTML = state.accounts.filter(a => a.role === 'opd' || a.role === 'upb').map(a => `<option value="${a.kode}">${a.nama}</option>`).join('');
+            document.getElementById('header-opd-filter').value = state.viewAsOpd || '';
+        } else {
+            document.getElementById('admin-menus').classList.add('hidden');
+            document.getElementById('admin-view-switcher').classList.remove('flex');
+            document.getElementById('admin-view-switcher').classList.add('hidden');
+        }
+        saveState();
+    }
+
+    function changeViewAsOpd(val) {
+        state.viewAsOpd = val;
+        toast(val ? `Menampilkan data filter untuk: ${val}` : 'Menampilkan seluruh instansi', 'success');
+        
+        Object.keys(pages).forEach(k => pages[k] = 1);
+        navigate(state.activePage);
+    }
+
+    function doLogout() {
+        logAction('Logout dari sistem');
+        state.isLoggedIn = false;
+        state.currentUser = null;
+        saveState();
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('main-wrapper').classList.add('hidden');
+        document.getElementById('login-pass').value = '';
+    }
+
+    function toggleSidebar() {
+        const sb = document.getElementById('sidebar');
+        sb.classList.toggle('-translate-x-full');
+        sb.classList.toggle('md:hidden'); 
+    }
+
+    function changeAppYear(val) {
+        if(val) {
+            state.loginYear = val; saveState();
+            toast('Tahun Anggaran diubah ke ' + val, 'success'); navigate(state.activePage);
+        }
+    }
+
+    function updateProfilePic(input) {
+        if(input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('user-avatar').src = e.target.result;
+                localStorage.setItem(`avatar_${state.currentUser.kode}`, e.target.result);
+                toast('Foto profil berhasil diperbarui', 'success');
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function canAccessVehicle(vehicle) {
+        if(['admin', 'super_admin'].includes(state.currentUser.role)) {
+            if(state.viewAsOpd) return vehicle.kodeOpd.startsWith(state.viewAsOpd);
+            return true;
+        }
+        if(state.currentUser.role === 'opd') return vehicle.kodeOpd.startsWith(state.currentUser.kode);
+        if(state.currentUser.role === 'upb') return vehicle.kodeOpd === state.currentUser.kode;
+        return false;
+    }
+
+    function toggleAll(source, selector) {
+        const checkboxes = document.querySelectorAll(selector);
+        checkboxes.forEach(cb => cb.checked = source.checked);
+    }
+
+    function bulkDelete(type) {
+        const cbs = document.querySelectorAll(`.cb-${type}:checked`);
+        if(cbs.length === 0) return toast('Pilih minimal satu data untuk dihapus', 'error');
+        
+        if(confirm(`Apakah Anda yakin ingin menghapus ${cbs.length} data terpilih secara permanen?`)) {
+            const ids = Array.from(cbs).map(cb => cb.value);
+            
+            if(type === 'vehicles') {
+                state.vehicles = state.vehicles.filter(v => !ids.includes(v.id.toString()));
+                logAction(`Menghapus massal ${cbs.length} data kendaraan`);
+                filterInventory();
+            } else if (type === 'accounts') {
+                state.accounts = state.accounts.filter(a => !ids.includes(a.kode));
+                logAction(`Menghapus massal ${cbs.length} data akun`);
+                renderAccounts(document.getElementById('main-content'), document.getElementById('view-title'));
+            } else if (type === 'loans') {
+                const deletedLoans = state.loans.filter(l => ids.includes(l.id));
+                deletedLoans.forEach(l => {
+                    if (l.status === 'Disetujui') {
+                        l.items.forEach(vid => { let v = state.vehicles.find(vx=>vx.id===vid); if(v) v.status='Tersedia'; });
+                    }
+                });
+                state.loans = state.loans.filter(l => !ids.includes(l.id));
+                logAction(`Menghapus massal ${cbs.length} riwayat pinjaman/laporan`);
+                if(state.activePage === 'reports') filterReports(); else navigate('loan');
+            }
+            saveState();
+            toast(`Berhasil menghapus ${cbs.length} data terpilih`, 'success');
+        }
+    }
+
+    // --- RENDER PAGINATION HELPER ---
+    function renderPaginationUI(totalItems, type) {
+        const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+        const current = pages[type];
+        return `
+            <div class="flex items-center justify-between p-4 bg-white border-t rounded-b-2xl">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Menampilkan ${totalItems === 0 ? 0 : (current-1)*itemsPerPage + 1} - ${Math.min(current*itemsPerPage, totalItems)} dari total <span class="text-kem-primary">${totalItems}</span></span>
+                <div class="flex gap-1">
+                    <button onclick="changePage('${type}', ${current-1})" ${current === 1 ? 'disabled' : ''} class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold hover:bg-slate-200 disabled:opacity-50 transition-colors"><i class="fas fa-chevron-left"></i> Prev</button>
+                    <span class="px-3 py-1.5 text-xs font-bold text-slate-700">Hal ${current} / ${totalPages}</span>
+                    <button onclick="changePage('${type}', ${current+1})" ${current === totalPages ? 'disabled' : ''} class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold hover:bg-slate-200 disabled:opacity-50 transition-colors">Next <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>`;
+    }
+
+    function changePage(type, newPage) {
+        pages[type] = newPage;
+        if(type === 'inv') filterInventory();
+        if(type === 'loan') filterLoanHistory();
+        if(type === 'upd') filterUpdateDocs();
+        if(type === 'rep') filterReports();
+        if(type === 'log') renderSettings(document.getElementById('main-content'), document.getElementById('view-title'));
+    }
+
+    // --- NOTIFICATIONS ---
+    function checkNotifications() {
+        let notifs = [];
+        const incomplete = state.vehicles.filter(v => v.kelengkapan === 'Belum Lengkap' && canAccessVehicle(v));
+        if(incomplete.length > 0) notifs.push({ type: 'danger', msg: `Terdapat <b>${incomplete.length} BPKB</b> dengan dokumen Belum Lengkap.` });
+        
+        const now = new Date();
+        const in30Days = new Date(now.getTime() + (30 * 24 * 60 * 60 * 1000));
+        
+        const expTax1 = state.vehicles.filter(v => canAccessVehicle(v) && new Date(v.pjk1) < now);
+        const expTax5 = state.vehicles.filter(v => canAccessVehicle(v) && new Date(v.pjk5) < now);
+        const warnTax1 = state.vehicles.filter(v => canAccessVehicle(v) && new Date(v.pjk1) >= now && new Date(v.pjk1) <= in30Days);
+        const warnTax5 = state.vehicles.filter(v => canAccessVehicle(v) && new Date(v.pjk5) >= now && new Date(v.pjk5) <= in30Days);
+        
+        if(expTax1.length > 0) notifs.push({ type: 'danger', msg: `Terdapat <b>${expTax1.length} Kendaraan</b> dengan Pajak 1 Tahunan Kadaluarsa.` });
+        if(expTax5.length > 0) notifs.push({ type: 'danger', msg: `Terdapat <b>${expTax5.length} Kendaraan</b> dengan Pajak 5 Tahunan Kadaluarsa.` });
+        if(warnTax1.length > 0) notifs.push({ type: 'warning', msg: `Terdapat <b>${warnTax1.length} Kendaraan</b> Pajak 1 Thn memasuki masa tenggang (30 hari).` });
+        if(warnTax5.length > 0) notifs.push({ type: 'warning', msg: `Terdapat <b>${warnTax5.length} Kendaraan</b> Pajak 5 Thn memasuki masa tenggang (30 hari).` });
+
+        if(hasPerm('edit', 'loan') && !state.viewAsOpd) { 
+            const newL = state.loans.filter(l => l.status === 'Menunggu').length;
+            if(newL > 0) notifs.push({ type: 'info', msg: `Ada <b>${newL} Permohonan</b> Peminjaman BPKB menunggu persetujuan.` });
+        } else {
+            const myLoans = getAccessibleLoans();
+            const disetujui = myLoans.filter(l => l.status === 'Disetujui').length;
+            if(disetujui > 0) notifs.push({ type: 'success', msg: `<b>${disetujui} Peminjaman</b> Anda telah Disetujui.` });
+        }
+
+        const badge = document.getElementById('notif-badge');
+        const count = document.getElementById('notif-count');
+        count.innerText = notifs.length;
+        if(notifs.length > 0) badge.classList.remove('hidden'); else badge.classList.add('hidden');
+        
+        const list = document.getElementById('notif-list');
+        if(notifs.length === 0) { list.innerHTML = `<div class="p-6 text-center text-slate-400"><p class="text-xs">Tidak ada notifikasi baru</p></div>`; return notifs; }
+        list.innerHTML = notifs.map(n => `
+            <div class="p-3 rounded-xl flex items-start gap-3 bg-white border ${n.type==='danger'?'border-red-200':n.type==='warning'?'border-amber-200':'border-slate-100'} mb-2">
+                <p class="text-xs text-slate-700 mt-0.5">${n.msg}</p>
+            </div>`).join('');
+            
+        return notifs;
+    }
+
+    function toggleNotif() { checkNotifications(); document.getElementById('notif-dropdown').classList.toggle('hidden'); document.getElementById('notif-dropdown').classList.toggle('flex'); }
+
+    // --- NAVIGATION ---
+    function navigate(page) {
+        if(!hasPerm('view', page === 'dashboard' ? 'inventory' : page === 'update-doc' ? 'update' : page === 'accounts' || page === 'settings' ? 'inventory' : page) && page !== 'dashboard') return toast('Akun Anda tidak memiliki akses pada modul ini', 'error');
+        state.activePage = page; saveState();
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active-nav'));
+        const activeBtn = document.getElementById(`nav-${page}`);
+        if (activeBtn) activeBtn.classList.add('active-nav');
+        const container = document.getElementById('main-content'); const title = document.getElementById('view-title');
+        if(window.innerWidth < 768) document.getElementById('sidebar').classList.add('-translate-x-full');
+
+        // Reset Pagination State
+        Object.keys(pages).forEach(k => pages[k] = 1);
+
+        switch(page) {
+            case 'dashboard': renderDashboard(container, title); break;
+            case 'inventory': renderInventory(container, title); break;
+            case 'loan': renderLoan(container, title); break;
+            case 'reports': renderReports(container, title); break;
+            case 'update-doc': renderUpdateDoc(container, title); break;
+            case 'accounts': renderAccounts(container, title); break;
+            case 'settings': renderSettings(container, title); break;
+        }
+    }
+
+    function openModal(contentHtml) { document.getElementById('modal-content-wrapper').innerHTML = contentHtml; document.getElementById('modal-overlay').classList.remove('hidden'); document.getElementById('modal-overlay').classList.add('flex'); }
+    function closeModal() { document.getElementById('modal-overlay').classList.add('hidden'); document.getElementById('modal-overlay').classList.remove('flex'); }
+
+    // --- RENDERERS ---
+
+    // Dashboard 
+    function renderDashboard(el, t) {
+        t.innerText = "Dashboard";
+        const myVehicles = state.vehicles.filter(v => canAccessVehicle(v));
+        const total = myVehicles.length;
+        const now = new Date();
+        const expTax1 = myVehicles.filter(v => new Date(v.pjk1) < now).length;
+        
+        const countR2 = myVehicles.filter(v => v.jenis === 'Roda 2').length;
+        const countR3 = myVehicles.filter(v => v.jenis === 'Roda 3').length;
+        const countR4 = myVehicles.filter(v => v.jenis === 'Roda 4').length;
+
+        const bpkbDipinjam = myVehicles.filter(v => v.status === 'Dipinjam').length;
+        
+        const myLoans = getAccessibleLoans();
+        const bpkbBelumKembali = myLoans.filter(l => l.status !== 'Selesai').length;
+
+        let countOpdVeh = 0; let countUpbVeh = 0;
+        myVehicles.forEach(v => {
+            const acc = state.accounts.find(a => a.kode === v.kodeOpd);
+            if(acc && acc.role === 'upb') countUpbVeh++;
+            else countOpdVeh++;
+        });
+
+        const jmlOpd = state.accounts.filter(a => a.role === 'opd').length;
+        const jmlUpb = state.accounts.filter(a => a.role === 'upb').length;
+
+        let greetName = state.currentUser.nama;
+        let notifs = checkNotifications();
+
+        const isAdmin = ['admin', 'super_admin'].includes(state.currentUser.role);
+        let statsHtml = '';
+
+        if(isAdmin && !state.viewAsOpd) {
+            statsHtml = `
+                ${statCard('Total BPKB Sistem', total, 'fa-car', 'bg-blue-50', 'text-blue-600', 'border-blue-200')}
+                ${statCard('Aset Milik OPD', countOpdVeh, 'fa-building', 'bg-indigo-50', 'text-indigo-600', 'border-indigo-200')}
+                ${statCard('Aset Milik UPB', countUpbVeh, 'fa-school', 'bg-teal-50', 'text-teal-600', 'border-teal-200')}
+                ${statCard('Total BPKB Dipinjam', bpkbDipinjam, 'fa-handshake', 'bg-purple-50', 'text-purple-600', 'border-purple-200')}
+                ${statCard('Total Instansi OPD', jmlOpd, 'fa-sitemap', 'bg-cyan-50', 'text-cyan-600', 'border-cyan-200')}
+                ${statCard('Total Instansi UPB', jmlUpb, 'fa-network-wired', 'bg-sky-50', 'text-sky-600', 'border-sky-200')}
+                ${statCard('Pinjaman Belum Selesai', bpkbBelumKembali, 'fa-clock', 'bg-amber-50', 'text-amber-600', 'border-amber-200')}
+                ${statCard('STNK 1 Thn Kadaluarsa', expTax1, 'fa-exclamation-circle', 'bg-red-50', 'text-red-600', 'border-red-200')}
+            `;
+        } else {
+            statsHtml = `
+                ${statCard('Total Aset Aktif', total, 'fa-car', 'bg-blue-50', 'text-blue-600', 'border-blue-200')}
+                ${statCard('Aset Milik OPD', countOpdVeh, 'fa-building', 'bg-indigo-50', 'text-indigo-600', 'border-indigo-200')}
+                ${statCard('Aset Milik UPB', countUpbVeh, 'fa-school', 'bg-teal-50', 'text-teal-600', 'border-teal-200')}
+                ${statCard('Total BPKB Dipinjam', bpkbDipinjam, 'fa-handshake', 'bg-purple-50', 'text-purple-600', 'border-purple-200')}
+                ${statCard('Pinjaman Belum Selesai', bpkbBelumKembali, 'fa-clock', 'bg-amber-50', 'text-amber-600', 'border-amber-200')}
+                ${statCard('STNK 1 Thn Kadaluarsa', expTax1, 'fa-exclamation-circle', 'bg-red-50', 'text-red-600', 'border-red-200')}
+            `;
+        }
+
+        el.innerHTML = `
+            <div class="mb-6 bg-kem-gradient text-white p-6 md:p-8 rounded-3xl shadow-lg relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between border border-blue-800">
+                <div class="relative z-10 w-full md:w-1/2">
+                    <div class="inline-block px-3 py-1 bg-amber-400 text-blue-900 font-extrabold text-[10px] rounded mb-3 uppercase tracking-wider shadow-sm">TAHUN ANGGARAN ${state.loginYear}</div>
+                    <h3 class="text-2xl md:text-3xl font-extrabold mb-1 tracking-tight drop-shadow-md">Halo, ${greetName}!</h3>
+                    <p class="text-blue-100/90 text-sm font-medium mb-4 drop-shadow">Sistem Peminjaman BPKB Kendaraan Dinas Kota Cilegon.</p>
+                    
+                    <div class="flex gap-3 mt-2">
+                        <div class="bg-white/10 border border-white/20 px-4 py-2 rounded-xl text-center backdrop-blur-sm shadow-inner"><p class="text-[9px] uppercase font-bold text-blue-200">Roda 2</p><p class="text-lg font-bold">${countR2}</p></div>
+                        <div class="bg-white/10 border border-white/20 px-4 py-2 rounded-xl text-center backdrop-blur-sm shadow-inner"><p class="text-[9px] uppercase font-bold text-blue-200">Roda 3</p><p class="text-lg font-bold">${countR3}</p></div>
+                        <div class="bg-white/10 border border-white/20 px-4 py-2 rounded-xl text-center backdrop-blur-sm shadow-inner"><p class="text-[9px] uppercase font-bold text-blue-200">Roda 4</p><p class="text-lg font-bold">${countR4}</p></div>
+                    </div>
+                </div>
+                <div class="hidden md:block relative z-10 mt-4 md:mt-0">
+                    <div class="bg-white/10 backdrop-blur border border-white/20 px-8 py-5 rounded-2xl text-center shadow-2xl">
+                        <p class="text-xs text-blue-200 uppercase font-bold tracking-widest mb-1">TOTAL ASET ${state.viewAsOpd ? 'TERFILTER' : 'AKTIF'}</p>
+                        <p class="text-5xl font-black text-white drop-shadow-lg">${total}</p>
+                    </div>
+                </div>
+                <div class="absolute inset-0 bg-[url('https://upload.wikimedia.org/wikipedia/commons/d/de/Lambang_Kota_Cilegon.png')] bg-no-repeat bg-right opacity-[0.03] scale-150"></div>
+            </div>
+
+            ${notifs.length > 0 ? `
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-red-200 mb-6">
+                <h4 class="font-extrabold text-slate-800 text-xs uppercase tracking-wide mb-3 flex items-center"><i class="fas fa-exclamation-triangle text-amber-500 mr-2 icon-3d"></i> Perhatian / Rincian Notifikasi Utuh</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    ${notifs.map(n => `<div class="p-3 rounded-lg border bg-slate-50 border-slate-200 text-xs text-slate-700 flex items-start"><i class="fas fa-circle text-[8px] mt-1 mr-2 ${n.type==='danger'?'text-red-500':n.type==='warning'?'text-amber-500':'text-blue-500'}"></i> <span>${n.msg}</span></div>`).join('')}
+                </div>
+            </div>
+            ` : ''}
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+                ${statsHtml}
+            </div>
+            
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide mb-5 flex items-center"><i class="fas fa-history text-kem-primary mr-2 icon-3d"></i> Aktivitas Peminjaman Terkini</h4>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead class="bg-slate-50 text-slate-500 font-bold border-y text-[10px] uppercase tracking-wider">
+                            <tr>
+                                <th class="py-3 px-4">NO</th>
+                                <th class="py-3 px-4">ID Pinjam</th>
+                                <th class="py-3 px-4">KODE OPD/UPB</th>
+                                <th class="py-3 px-4">Nomor Polisi & Merk</th>
+                                <th class="py-3 px-4">Peminjam</th>
+                                <th class="py-3 px-4">Tgl Pinjam</th>
+                                <th class="py-3 px-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            ${myLoans.length === 0 ? '<tr><td colspan="7" class="text-center py-6 text-slate-400 font-medium text-xs">Belum ada transaksi di lingkup Anda</td></tr>' : 
+                              myLoans.slice(0,5).map((l, i) => {
+                                const vData = l.items.map(vid => state.vehicles.find(vx=>vx.id == vid)).filter(Boolean);
+                                const vText = vData.map((v, idx) => `<div class="mb-0.5"><span class="text-slate-400 mr-1">${idx+1}.</span> <span class="font-bold text-slate-800">${v.nopol}</span> <span class="text-[10px] text-slate-500">(${v.merk})</span></div>`).join('');
+                                return `
+                                <tr class="hover:bg-slate-50">
+                                    <td class="py-3 px-4 font-bold text-slate-500 text-xs">${i+1}</td>
+                                    <td class="py-3 px-4 font-mono text-xs text-kem-primary font-bold">${l.id.split('/')[1] || l.id}</td>
+                                    <td class="py-3 px-4 font-mono text-[10px] font-bold">${l.kodeOpd}</td>
+                                    <td class="py-3 px-4 text-xs leading-relaxed">${vText}</td>
+                                    <td class="py-3 px-4 text-xs"><span class="font-bold">${l.peminjam}</span><br><span class="text-[9px] text-slate-400 whitespace-normal block min-w-[150px]">${l.opd}</span></td>
+                                    <td class="py-3 px-4 text-xs font-bold">${formatDateID(l.tgl)}</td>
+                                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase border ${l.status==='Disetujui'?'bg-emerald-50 text-emerald-700 border-emerald-200':l.status==='Selesai'?'bg-slate-100 text-slate-600 border-slate-200':'bg-amber-50 text-amber-700 border-amber-200'}">${l.status}</span></td>
+                                </tr>
+                                `}).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+
+    function statCard(title, val, icon, bg, textCol, borderCol) {
+        return `<div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex justify-between items-center group hover:shadow-md transition-all">
+            <div><p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">${title}</p><h4 class="text-3xl font-black text-slate-800">${val}</h4></div>
+            <div class="w-11 h-11 rounded-xl ${bg} ${textCol} border ${borderCol} flex items-center justify-center text-xl transition-transform group-hover:scale-110"><i class="fas ${icon} icon-3d"></i></div>
+        </div>`;
+    }
+
+    // --- INVENTORY ---
+    function renderInventory(el, t) {
+        t.innerText = "Daftar Inventaris BPKB";
+        const years = [...new Set(state.vehicles.map(v => v.tahun))].sort().filter(Boolean);
+
+        el.innerHTML = `
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 mb-6 flex flex-wrap gap-4 items-end justify-between">
+                <div class="flex flex-1 gap-4 w-full flex-wrap">
+                    <div class="min-w-[200px] relative">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Pencarian Nopol / Merk</label>
+                        <i class="fas fa-search absolute left-3 top-7 text-slate-400"></i>
+                        <input type="text" id="inv-search" onkeyup="pages.inv=1; filterInventory()" class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border rounded-xl text-sm focus:border-kem-primary outline-none">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tahun Awal</label>
+                            <input list="year-list" id="inv-y1" onchange="pages.inv=1; filterInventory()" class="w-24 p-2.5 bg-slate-50 border rounded-xl text-sm focus:border-kem-primary outline-none text-center">
+                        </div>
+                        <span class="font-bold text-slate-400 mt-5">-</span>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tahun Akhir</label>
+                            <input list="year-list" id="inv-y2" onchange="pages.inv=1; filterInventory()" class="w-24 p-2.5 bg-slate-50 border rounded-xl text-sm focus:border-kem-primary outline-none text-center">
+                        </div>
+                        <datalist id="year-list">${years.map(y=>`<option value="${y}">`).join('')}</datalist>
+                    </div>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    ${hasPerm('del', 'inventory') ? `<button onclick="bulkDelete('vehicles')" class="bg-red-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-red-700 hidden" id="btn-del-vehicles"><i class="fas fa-trash mr-1"></i> Hapus Terpilih</button>` : ''}
+                    ${hasPerm('print', 'inventory') ? `
+                        <button onclick="exportInventoryExcel()" class="bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-emerald-700"><i class="fas fa-file-excel mr-1"></i> Cetak Excel</button>
+                        <button onclick="exportInventoryPDF()" class="bg-red-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-red-600"><i class="fas fa-file-pdf mr-1"></i> Cetak PDF</button>` : ''}
+                    ${hasPerm('add', 'inventory') ? `<button onclick="openFormKendaraan()" class="bg-kem-primary text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-blue-800"><i class="fas fa-plus mr-1"></i> Tambah Data</button>` : ''}
+                    ${hasPerm('imp', 'inventory') ? `<button onclick="openImportVehModal()" class="bg-slate-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow hover:bg-slate-800"><i class="fas fa-file-import mr-1"></i> Import</button>` : ''}
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="overflow-x-auto custom-scroll p-0">
+                    <table class="w-full text-left text-sm whitespace-nowrap" id="inventory-table">
+                        <thead class="bg-slate-50 text-slate-600 font-bold text-[10px] uppercase border-b tracking-wider">
+                            <tr>
+                                ${hasPerm('del', 'inventory') ? `<th class="py-3 px-4 w-10 text-center"><input type="checkbox" class="cb-custom" onchange="toggleAll(this, '.cb-vehicles'); document.getElementById('btn-del-vehicles').classList.toggle('hidden', !this.checked);"></th>` : ''}
+                                <th class="py-3 px-4">NO</th>
+                                <th class="py-3 px-4">KODE BARANG</th>
+                                <th class="py-3 px-4">NOPOL</th>
+                                <th class="py-3 px-4">MERK / TYPE</th>
+                                <th class="py-3 px-4">KODE OPD/UPB</th>
+                                <th class="py-3 px-4">NAMA OPD/UPB</th>
+                                <th class="py-3 px-4">TAHUN</th>
+                                <th class="py-3 px-4">STATUS BPKB</th>
+                                <th class="py-3 px-4">KELENGKAPAN</th>
+                                <th class="py-3 px-4 text-center">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-body" class="divide-y divide-slate-100 text-slate-700">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="inv-pagination"></div>
+            </div>
+        `;
+        filterInventory();
+    }
+
+    function filterInventory() {
+        const term = document.getElementById('inv-search').value.toLowerCase();
+        const y1 = parseInt(document.getElementById('inv-y1').value) || 0;
+        const y2 = parseInt(document.getElementById('inv-y2').value) || 9999;
+
+        let filtered = state.vehicles.filter(v => {
+            const vt = parseInt(v.tahun) || 0;
+            return canAccessVehicle(v) && 
+                   (v.nopol.toLowerCase().includes(term) || v.merk.toLowerCase().includes(term)) &&
+                   (vt >= y1 && vt <= y2);
+        });
+
+        const start = (pages.inv - 1) * itemsPerPage;
+        const paginatedData = filtered.slice(start, start + itemsPerPage);
+
+        document.getElementById('inventory-body').innerHTML = renderInventoryRows(paginatedData, start);
+        document.getElementById('inv-pagination').innerHTML = renderPaginationUI(filtered.length, 'inv');
+    }
+
+    function renderInventoryRows(data, startIndex) {
+        const checkDel = hasPerm('del', 'inventory');
+        if(data.length === 0) return `<tr><td colspan="${checkDel ? 11 : 10}" class="text-center py-8 text-slate-400">Data tidak ditemukan</td></tr>`;
+        return data.map((v, i) => `
+            <tr class="hover:bg-slate-50">
+                ${checkDel ? `<td class="py-3 px-4 text-center"><input type="checkbox" value="${v.id}" class="cb-custom cb-vehicles" onchange="document.getElementById('btn-del-vehicles').classList.remove('hidden')"></td>` : ''}
+                <td class="py-3 px-4 font-bold text-slate-500 text-xs">${startIndex + i + 1}</td>
+                <td class="py-3 px-4 font-mono text-[10px] font-bold">${v.kodeBrg || '-'}</td>
+                <td class="py-3 px-4"><span class="bg-slate-800 text-white px-2 py-0.5 rounded text-xs font-bold tracking-wider">${v.nopol}</span></td>
+                <td class="py-3 px-4 font-bold text-xs">${v.merk}</td>
+                <td class="py-3 px-4 font-mono text-[10px] font-bold">${v.kodeOpd}</td>
+                <td class="py-3 px-4 text-[10px] whitespace-normal min-w-[150px] leading-snug">${v.opd}</td>
+                <td class="py-3 px-4 text-xs font-bold">${v.tahun}</td>
+                <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase border ${v.status==='Tersedia'?'bg-emerald-50 text-emerald-700 border-emerald-200':v.status==='Dipinjam'?'bg-amber-50 text-amber-700 border-amber-200':'bg-slate-50 text-slate-700 border-slate-200'}">${v.status}</span></td>
+                <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase border ${v.kelengkapan==='Lengkap'?'bg-blue-50 text-blue-700 border-blue-200':'bg-red-50 text-red-700 border-red-200'}">${v.kelengkapan}</span></td>
+                <td class="py-3 px-4 text-center flex justify-center gap-1">
+                    <button onclick="openDetailTab(${v.id})" class="bg-blue-100 text-blue-600 hover:bg-blue-600 hover:text-white w-7 h-7 rounded flex justify-center items-center transition-colors" title="Rincian"><i class="fas fa-eye text-xs"></i></button>
+                    ${hasPerm('edit', 'inventory') ? `<button onclick="editKendaraan(${v.id})" class="bg-amber-100 text-amber-600 hover:bg-amber-500 hover:text-white w-7 h-7 rounded flex justify-center items-center transition-colors" title="Edit"><i class="fas fa-edit text-xs"></i></button>` : ''}
+                    ${hasPerm('del', 'inventory') ? `<button onclick="deleteKendaraan(${v.id})" class="bg-red-100 text-red-600 hover:bg-red-600 hover:text-white w-7 h-7 rounded flex justify-center items-center transition-colors" title="Hapus"><i class="fas fa-trash text-xs"></i></button>` : ''}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function exportInventoryExcel() {
+        const term = document.getElementById('inv-search').value.toLowerCase();
+        const filtered = state.vehicles.filter(v => canAccessVehicle(v) && (v.nopol.toLowerCase().includes(term) || v.merk.toLowerCase().includes(term)));
+        
+        const tempTable = document.createElement('table');
+        tempTable.innerHTML = `<thead><tr><th>KODE BARANG</th><th>NOPOL</th><th>MERK/TYPE</th><th>KODE OPD</th><th>NAMA OPD</th><th>TAHUN</th><th>STATUS</th><th>KELENGKAPAN</th></tr></thead><tbody>
+        ${filtered.map(v => `<tr><td>${v.kodeBrg}</td><td>${v.nopol}</td><td>${v.merk}</td><td>${v.kodeOpd}</td><td>${v.opd}</td><td>${v.tahun}</td><td>${v.status}</td><td>${v.kelengkapan}</td></tr>`).join('')}</tbody>`;
+
+        const wb = XLSX.utils.table_to_book(tempTable, {sheet:"Inventaris"});
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Inventaris_BPKB_${state.loginYear}.xlsx`, 'Daftar Inventaris BPKB');
+        logAction('Mencetak Laporan Excel Inventaris BPKB');
+    }
+
+    function exportInventoryPDF() {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'pt', 'a4');
+        const term = document.getElementById('inv-search').value.toLowerCase();
+        const filtered = state.vehicles.filter(v => canAccessVehicle(v) && (v.nopol.toLowerCase().includes(term) || v.merk.toLowerCase().includes(term)));
+        
+        const bodyData = filtered.map((v, i) => [i+1, v.kodeBrg, v.nopol, v.merk, v.kodeOpd, v.opd, v.tahun, v.status, v.kelengkapan]);
+
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+        doc.text("Daftar Inventaris Kendaraan BPKB", doc.internal.pageSize.getWidth()/2, 40, { align: 'center' });
+        doc.text(`Tahun Anggaran ${state.loginYear}`, doc.internal.pageSize.getWidth()/2, 60, { align: 'center' });
+        
+        doc.autoTable({ 
+            head: [["NO", "KODE BARANG", "NOPOL", "MERK", "KODE OPD", "OPD/UPB", "TAHUN", "STATUS", "KELENGKAPAN"]],
+            body: bodyData,
+            startY: 80, styles: { fontSize: 8 }, headStyles: { fillColor: [30, 58, 138] }
+        });
+        
+        // Output bloburl directly avoids data string length limitations
+        const dataUrl = doc.output('bloburl');
+        downloadFileWithPrompt(dataUrl, `Inventaris_BPKB_${state.loginYear}.pdf`, 'Daftar Inventaris BPKB');
+        logAction('Mencetak Laporan PDF Inventaris BPKB');
+    }
+
+    function openFormKendaraan(id = null) {
+        const isEdit = id !== null;
+        let v = isEdit ? state.vehicles.find(vx => vx.id === id) : {};
+        
+        const statusField = ['admin', 'super_admin'].includes(state.currentUser.role) 
+            ? `<select id="v-status" class="w-full p-2.5 border rounded-lg outline-none font-bold ${v.status==='Dipinjam'?'text-amber-700 bg-amber-50':'text-emerald-700 bg-emerald-50'}">
+                <option value="Tersedia" ${v.status==='Tersedia'?'selected':''}>Tersedia</option>
+                <option value="Dipinjam" ${v.status==='Dipinjam'?'selected':''}>Dipinjam</option>
+               </select>`
+            : `<input type="text" id="v-status" value="${v.status||'Tersedia'}" class="w-full p-2.5 border rounded-lg outline-none font-bold bg-slate-100" readonly>`;
+
+        const html = `
+            <div class="p-5 border-b bg-kem-primary text-white flex justify-between items-center rounded-t-2xl">
+                <h3 class="text-lg font-bold tracking-wide uppercase flex items-center"><i class="fas fa-car-side mr-3 text-2xl icon-3d"></i> ${isEdit ? 'Edit Data Kendaraan' : 'Tambah Data Kendaraan Baru'}</h3>
+                <button onclick="closeModal()" class="text-blue-200 hover:text-white p-1"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-8 overflow-y-auto custom-scroll flex-1 bg-white" id="modal-form-content">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6 text-sm">
+                    <div class="space-y-4">
+                        <h4 class="font-bold text-kem-primary text-base mb-4 tracking-wide border-b pb-2">A. Identitas Kendaraan</h4>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KODE BARANG</label><input type="text" id="v-kodeBrg" value="${v.kodeBrg||''}" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none bg-slate-50"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">NOMOR REGISTER</label><input type="text" id="v-noReg" value="${v.noReg||''}" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none bg-slate-50"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">JENIS KENDARAAN</label>
+                             <select id="v-jenis" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none bg-white"><option ${v.jenis==='Roda 2'?'selected':''}>Roda 2</option><option ${v.jenis==='Roda 3'?'selected':''}>Roda 3</option><option ${v.jenis==='Roda 4'?'selected':''}>Roda 4</option></select>
+                        </div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">MERK / TYPE</label><input type="text" id="v-merk" value="${v.merk||''}" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none bg-slate-50"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">NOMOR POLISI</label><input type="text" id="v-nopol" value="${v.nopol||''}" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none font-bold uppercase bg-slate-50" placeholder="Contoh: A 1234 CD"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">TAHUN PEMBUATAN</label><input type="number" id="v-tahun" value="${v.tahun||''}" class="w-full p-2.5 border rounded-lg focus:border-kem-primary outline-none bg-slate-50"></div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h4 class="font-bold text-kem-primary text-base mb-4 tracking-wide border-b pb-2">B. Status & Pajak</h4>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">OPD / UPB PENGGUNA (Pilih/Ketik)</label>
+                            <input list="form-opd-list" id="v-opd-search" value="${v.opd ? `${v.kodeOpd} | ${v.opd}` : `${state.currentUser.kode} | ${state.currentUser.nama}`}" onchange="document.getElementById('v-kodeOpd').value = this.value.split('|')[0].trim();" class="w-full p-2.5 border rounded-lg bg-white focus:border-kem-primary outline-none text-xs font-bold" ${!hasPerm('del', 'inventory') ? 'disabled' : ''} placeholder="Ketik instansi...">
+                            <datalist id="form-opd-list">
+                                ${state.accounts.filter(a=>a.role==='opd'||a.role==='upb').map(a => `<option value="${a.kode} | ${a.nama}">`).join('')}
+                            </datalist>
+                        </div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">KODE OPD / UPB (OTOMATIS)</label><input type="text" id="v-kodeOpd" value="${v.kodeOpd || state.currentUser.kode}" class="w-full p-2.5 border rounded-lg bg-slate-100 outline-none font-mono text-xs font-bold text-blue-700" readonly></div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">MASA BERLAKU PAJAK TAHUNAN</label><input type="date" id="v-pjk1" value="${v.pjk1||''}" class="w-full p-2.5 border rounded-lg text-xs outline-none bg-slate-50"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">MASA BERLAKU PAJAK 5 TAHUN</label><input type="date" id="v-pjk5" value="${v.pjk5||''}" class="w-full p-2.5 border rounded-lg text-xs outline-none bg-slate-50"></div>
+                        </div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">STATUS BPKB (AKSES ADMIN)</label>${statusField}</div>
+                        <div><label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">STATUS KELENGKAPAN</label><div class="w-full p-2.5 border rounded-lg bg-slate-100 text-xs text-slate-500 italic"><i class="fas fa-robot mr-1"></i> Dihitung otomatis dari dokumen dan masa pajak.</div></div>
+                    </div>
+
+                    <div class="col-span-1 md:col-span-2 mt-4 pt-6 border-t border-slate-200">
+                         <h4 class="font-bold text-kem-primary text-base mb-1 tracking-wide">C. Kelengkapan Kendaraan (Upload Dokumen)</h4>
+                         <p class="text-xs text-slate-500 mb-4 italic">File disimpan di database IndexDB agar tidak error limitasi browser (<i class="fas fa-folder text-amber-500"></i> /BPKB_Uploads)</p>
+                         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">SCAN BPKB ${v.fileBpkb==='Ada'?'<span class="text-green-500">(Terupload)</span>':''}</label><input type="file" id="f-bpkb" accept="image/*,.pdf" class="text-xs w-full border rounded p-1.5 file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-slate-200 file:text-slate-700 cursor-pointer bg-white"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">SCAN PAJAK 1 TAHUN ${v.filePjk1==='Ada'?'<span class="text-green-500">(Terupload)</span>':''}</label><input type="file" id="f-pjk1" accept="image/*,.pdf" class="text-xs w-full border rounded p-1.5 file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-slate-200 file:text-slate-700 cursor-pointer bg-white"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">SCAN PAJAK 5 TAHUN ${v.filePjk5==='Ada'?'<span class="text-green-500">(Terupload)</span>':''}</label><input type="file" id="f-pjk5" accept="image/*,.pdf" class="text-xs w-full border rounded p-1.5 file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-slate-200 file:text-slate-700 cursor-pointer bg-white"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">FOTO FISIK KENDARAAN ${v.fileFisik==='Ada'?'<span class="text-green-500">(Terupload)</span>':''}</label><input type="file" id="f-fisik" accept="image/*" class="text-xs w-full border rounded p-1.5 file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-slate-200 file:text-slate-700 cursor-pointer bg-white"></div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+            <div class="p-5 bg-slate-50 border-t flex justify-end gap-3 rounded-b-2xl">
+                <button onclick="closeModal()" class="px-6 py-2.5 bg-slate-200 text-slate-700 rounded-lg font-bold text-sm hover:bg-slate-300">Batal</button>
+                <button onclick="saveKendaraan(${id})" class="px-8 py-2.5 bg-kem-primary text-white rounded-lg font-bold text-sm shadow hover:bg-blue-800" id="btn-save-veh">Simpan Data</button>
+            </div>
+        `;
+        openModal(html);
+    }
+
+    function editKendaraan(id) { openFormKendaraan(id); }
+
+    async function saveKendaraan(id) {
+        document.getElementById('btn-save-veh').innerText = "Menyimpan...";
+        document.getElementById('btn-save-veh').disabled = true;
+
+        const rawOpd = document.getElementById('v-opd-search').value;
+        const finalOpdName = rawOpd.includes('|') ? rawOpd.split('|')[1].trim() : rawOpd;
+        const nopol = document.getElementById('v-nopol').value.toUpperCase();
+        
+        if(!nopol) { toast('Nomor Polisi wajib diisi!', 'error'); document.getElementById('btn-save-veh').innerText = "Simpan Data"; document.getElementById('btn-save-veh').disabled = false; return; }
+
+        if(!id && state.vehicles.some(v => v.nopol === nopol)) {
+            toast(`Kendaraan dengan Nopol ${nopol} sudah ada di database!`, 'error');
+            document.getElementById('btn-save-veh').innerText = "Simpan Data"; document.getElementById('btn-save-veh').disabled = false;
+            return;
+        }
+
+        const data = {
+            id: id || Date.now(),
+            kodeBrg: document.getElementById('v-kodeBrg').value,
+            noReg: document.getElementById('v-noReg').value,
+            jenis: document.getElementById('v-jenis').value,
+            merk: document.getElementById('v-merk').value,
+            nopol: nopol,
+            tahun: document.getElementById('v-tahun').value,
+            opd: finalOpdName,
+            kodeOpd: document.getElementById('v-kodeOpd').value,
+            pjk1: document.getElementById('v-pjk1').value,
+            pjk5: document.getElementById('v-pjk5').value,
+            status: document.getElementById('v-status')?.value || 'Tersedia',
+            
+            fileBpkb: document.getElementById('f-bpkb').files.length > 0 ? 'Ada' : 'Belum',
+            filePjk1: document.getElementById('f-pjk1').files.length > 0 ? 'Ada' : 'Belum',
+            filePjk5: document.getElementById('f-pjk5').files.length > 0 ? 'Ada' : 'Belum',
+            fileFisik: document.getElementById('f-fisik').files.length > 0 ? 'Ada' : 'Belum',
+        };
+
+        const urlBpkb = await handleFileSave('f-bpkb', 'BPKB');
+        const urlPjk1 = await handleFileSave('f-pjk1', 'PJK1');
+        const urlPjk5 = await handleFileSave('f-pjk5', 'PJK5');
+        const urlFisik = await handleFileSave('f-fisik', 'FISIK');
+
+        if(urlBpkb) data.urlBpkb = urlBpkb; 
+        if(urlPjk1) data.urlPjk1 = urlPjk1; 
+        if(urlPjk5) data.urlPjk5 = urlPjk5; 
+        if(urlFisik) data.urlFisik = urlFisik;
+
+        if(id) {
+            const idx = state.vehicles.findIndex(v => v.id === id);
+            if(data.fileBpkb === 'Belum') { data.fileBpkb = state.vehicles[idx].fileBpkb; data.urlBpkb = state.vehicles[idx].urlBpkb; }
+            if(data.filePjk1 === 'Belum') { data.filePjk1 = state.vehicles[idx].filePjk1; data.urlPjk1 = state.vehicles[idx].urlPjk1; }
+            if(data.filePjk5 === 'Belum') { data.filePjk5 = state.vehicles[idx].filePjk5; data.urlPjk5 = state.vehicles[idx].urlPjk5; }
+            if(data.fileFisik === 'Belum') { data.fileFisik = state.vehicles[idx].fileFisik; data.urlFisik = state.vehicles[idx].urlFisik; }
+            data.fileBast = state.vehicles[idx].fileBast || 'Belum'; 
+            data.urlBast = state.vehicles[idx].urlBast || null; 
+            
+            const now = new Date();
+            if(data.fileBpkb==='Ada' && data.filePjk1==='Ada' && data.filePjk5==='Ada' && data.fileFisik==='Ada' && (new Date(data.pjk1) >= now) && (new Date(data.pjk5) >= now)) {
+                data.kelengkapan = 'Lengkap';
+            } else { data.kelengkapan = 'Belum Lengkap'; }
+
+            state.vehicles[idx] = data;
+            logAction(`Mengedit data kendaraan ${data.nopol}`);
+            toast('Data berhasil diperbarui', 'success');
+        } else {
+            data.fileBast = 'Belum';
+            data.urlBast = null;
+            const now = new Date();
+            if(data.fileBpkb==='Ada' && data.filePjk1==='Ada' && data.filePjk5==='Ada' && data.fileFisik==='Ada' && (new Date(data.pjk1) >= now) && (new Date(data.pjk5) >= now)) {
+                data.kelengkapan = 'Lengkap';
+            } else { data.kelengkapan = 'Belum Lengkap'; }
+
+            state.vehicles.push(data);
+            logAction(`Menambah data kendaraan baru ${data.nopol}`);
+            toast('Data ditambahkan', 'success');
+        }
+        
+        saveState(); closeModal(); filterInventory(); checkNotifications();
+    }
+
+    function deleteKendaraan(id) {
+        const v = state.vehicles.find(vx => vx.id === id);
+        if(confirm(`PERHATIAN: Hapus permanen kendaraan ${v.nopol}? Data file upload juga akan hilang dari sistem.`)) {
+            state.vehicles = state.vehicles.filter(vx => vx.id !== id);
+            logAction(`Menghapus kendaraan ${v.nopol}`);
+            saveState(); toast('Data dihapus', 'success'); filterInventory();
+        }
+    }
+
+    // --- IMPORT KENDARAAN ---
+    function openImportVehModal() {
+        const html = `
+            <div class="p-5 border-b bg-slate-800 text-white flex justify-between items-center rounded-t-2xl">
+                <h3 class="text-lg font-bold uppercase tracking-widest"><i class="fas fa-file-excel mr-2 text-emerald-400 icon-3d"></i> Import Data Kendaraan</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 text-sm bg-slate-50">
+                <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl mb-4 text-blue-800 shadow-sm">
+                    <p class="font-bold mb-1"><i class="fas fa-info-circle mr-1"></i> Format Template Import (.xlsx)</p>
+                    <p class="text-xs mb-3">Format Kolom Tanggal: <b>DD/MM/YYYY</b> (Contoh: 25/12/2026)</p>
+                    <button onclick="downloadTemplateKendaraan()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded shadow hover:bg-blue-700 transition-colors"><i class="fas fa-download mr-1"></i> Unduh Template Kosong</button>
+                </div>
+                <div class="space-y-3">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <label class="block text-xs font-bold text-slate-800 mb-2 uppercase border-b pb-1">Cakupan Instansi (OPD)</label>
+                        <input list="imp-veh-scope-list" id="imp-veh-scope" class="w-full p-2 border rounded-lg outline-none focus:border-kem-primary text-xs" placeholder="Seluruh OPD/UPB (Otomatis Sesuai Excel) atau Pilih Specific">
+                        <datalist id="imp-veh-scope-list">
+                            <option value="Seluruh OPD/UPB">
+                            ${state.accounts.filter(a=>a.role==='opd'||a.role==='upb').map(a=>`<option value="${a.kode} | ${a.nama}">`).join('')}
+                        </datalist>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <label class="block text-xs font-bold text-slate-800 mb-2 uppercase border-b pb-1">Metode Import</label>
+                        <div class="space-y-1">
+                            <label class="flex items-center gap-3 cursor-pointer"><input type="radio" name="imp-method" value="add" checked class="cb-custom w-4 h-4"> <span class="font-bold text-xs">Menambah Data Baru (Abaikan Duplikat)</span></label>
+                            <label class="flex items-center gap-3 cursor-pointer"><input type="radio" name="imp-method" value="replace" class="cb-custom w-4 h-4"> <span class="font-bold text-xs text-red-600">Timpa / Hapus Data Lama Sesuai Nopol</span></label>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <label class="block text-xs font-bold text-slate-800 mb-2 uppercase">File Excel (.xlsx)</label>
+                        <input type="file" id="file-import-veh" accept=".xlsx" class="w-full text-xs">
+                    </div>
+                </div>
+            </div>
+            <div class="p-5 bg-white border-t flex justify-end">
+                <button onclick="processImportVehicles()" id="btn-do-import" class="px-8 py-3 bg-emerald-600 text-white font-bold rounded-xl shadow hover:bg-emerald-700 transition-colors"><i class="fas fa-upload mr-1"></i> Jalankan Import Data</button>
+            </div>
+        `;
+        openModal(html);
+    }
+
+    function downloadTemplateKendaraan() {
+        const ws = XLSX.utils.aoa_to_sheet([
+            ["Kode Barang", "Nomor Register", "Jenis Kendaraan", "Merk/Type", "Nomor Polisi", "Tahun Pembuatan", "Kode OPD/UPB", "Masa Pajak 1 Thn (DD/MM/YYYY)", "Masa Pajak 5 Thn (DD/MM/YYYY)"],
+            ["02.03.01.01", "0001", "Roda 4", "Toyota Innova", "A 1234 BCD", "2020", "1.01", "10/05/2026", "10/05/2026"]
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Template_Import");
+        
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Template_Import_Kendaraan.xlsx`, 'Daftar Inventaris BPKB');
+    }
+
+    function processImportVehicles() {
+        const fileInput = document.getElementById('file-import-veh');
+        if(!fileInput.files.length) return toast('Harap pilih file Excel (.xlsx)', 'error');
+        
+        document.getElementById('btn-do-import').innerText = "Memproses...";
+        const method = document.querySelector('input[name="imp-method"]:checked').value;
+        const scopeStr = document.getElementById('imp-veh-scope').value;
+        const enforceScopeKode = (scopeStr && scopeStr !== 'Seluruh OPD/UPB') ? scopeStr.split('|')[0].trim() : null;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonData = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+            
+            let addedCount = 0; let skipCount = 0; let updateCount = 0;
+
+            for(let i = 1; i < jsonData.length; i++) {
+                const row = jsonData[i];
+                if(row.length < 5) continue;
+
+                const kodeBrg = row[0]||''; const noReg = row[1]||''; const jenis = row[2]||'Roda 4'; 
+                const merk = row[3]||'-'; const nopol = (row[4]||'').toString().toUpperCase(); 
+                const tahun = row[5]||''; const kodeOpd = enforceScopeKode || (row[6]||''); 
+                
+                const pjk1 = parseExcelDate(row[7]); 
+                const pjk5 = parseExcelDate(row[8]);
+
+                const opdData = state.accounts.find(a => a.kode === kodeOpd);
+                const opdName = opdData ? opdData.nama : '-';
+
+                const existingIdx = state.vehicles.findIndex(v => v.nopol === nopol);
+
+                if(existingIdx >= 0) {
+                    if(method === 'replace') {
+                        const ev = state.vehicles[existingIdx];
+                        state.vehicles[existingIdx] = { ...ev, kodeBrg, noReg, jenis, merk, tahun, opd: opdName, kodeOpd, pjk1, pjk5 };
+                        updateCount++;
+                    } else {
+                        skipCount++;
+                    }
+                } else {
+                    state.vehicles.push({
+                        id: Date.now() + i, kodeBrg, noReg, jenis, merk, nopol, tahun,
+                        opd: opdName, kodeOpd, pjk1, pjk5, status: 'Tersedia', kelengkapan: 'Belum Lengkap',
+                        fileBpkb: 'Belum', filePjk1: 'Belum', filePjk5: 'Belum', fileBast: 'Belum', fileFisik: 'Belum',
+                        urlBpkb: null, urlPjk1: null, urlPjk5: null, urlBast: null, urlFisik: null
+                    });
+                    addedCount++;
+                }
+            }
+            saveState(); filterInventory(); closeModal(); checkNotifications();
+            toast(`Import Selesai: ${addedCount} Ditambah, ${updateCount} Diperbarui, ${skipCount} Diabaikan.`, 'success');
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    function openDetailTab(id) {
+        const v = state.vehicles.find(vx => vx.id === id);
+        if(!v) return;
+        
+        const newWindow = window.open('', '_blank');
+        newWindow.document.write('<html><head><title>Memuat Dokumen...</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="flex items-center justify-center h-screen bg-slate-100"><div class="text-xl font-bold text-slate-500 animate-pulse">Menyiapkan Dokumen BPKB...</div></body></html>');
+        
+        async function loadContent() {
+            const getFile = async (key) => key ? await localforage.getItem(key) : null;
+            
+            const bpkbData = await getFile(v.urlBpkb);
+            const pjk1Data = await getFile(v.urlPjk1);
+            const pjk5Data = await getFile(v.urlPjk5);
+            const fisikData = await getFile(v.urlFisik);
+            const bastData = await getFile(v.urlBast);
+
+            function renderDocCardInline(title, statusName, fileData) {
+                const isAda = statusName === 'Ada';
+                let contentHtml = `<div class="flex flex-col items-center justify-center h-48 bg-slate-50 text-slate-400 rounded-lg border-2 border-dashed border-slate-300"><i class="fas fa-file-excel text-4xl mb-2"></i><span class="text-xs font-bold">Belum Diunggah</span></div>`;
+                let btnHtml = '';
+                
+                if(isAda && fileData) {
+                    const isImg = fileData.startsWith('data:image');
+                    const blobUrl = createBlobUrl(fileData);
+                    
+                    if(isImg) {
+                        contentHtml = `<div class="h-48 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center cursor-pointer hover:opacity-90 transition-opacity" onclick="window.open('${blobUrl}')"><img src="${fileData}" class="max-h-full max-w-full object-contain" alt="${title}"></div>`;
+                    } else {
+                        contentHtml = `<iframe src="${blobUrl}" class="w-full h-48 border border-slate-200 rounded-lg bg-white"></iframe>`;
+                    }
+                    
+                    btnHtml = `<a href="${blobUrl}" download="${title.replace(/ /g,'_')}_${v.nopol}.pdf" class="mt-2 block text-center w-full py-1.5 bg-kem-primary text-white text-[10px] font-bold rounded shadow hover:bg-blue-800 transition-colors"><i class="fas fa-download mr-1"></i> UNDUH</a>`;
+                }
+
+                return `
+                    <div class="border rounded-xl p-4 flex flex-col justify-between ${isAda ? 'bg-white border-slate-200' : 'bg-slate-50 border-slate-200'} shadow-sm">
+                        <p class="text-xs font-extrabold text-slate-700 mb-3 border-b pb-2"><i class="fas ${isAda?'fa-check text-emerald-500':'fa-times text-red-400'} mr-1"></i> ${title}</p>
+                        ${contentHtml}
+                        ${btnHtml}
+                    </div>
+                `;
+            }
+
+            const htmlContent = `
+            <!DOCTYPE html><html><head><title>Rincian BPKB - ${v.nopol}</title>
+                <script src="https://cdn.tailwindcss.com"><\/script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+                <style>body { font-family: sans-serif; background-color: #f8fafc; padding: 2rem; }</style>
+            </head><body>
+                <div class="max-w-6xl mx-auto bg-white p-8 rounded-3xl shadow-xl border border-slate-200">
+                    <div class="flex items-center gap-5 border-b pb-6 mb-6">
+                        <div class="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-lg"><i class="fas fa-car text-3xl"></i></div>
+                        <div><h1 class="text-2xl font-extrabold text-slate-800">Rincian Kendaraan Dinas</h1><p class="text-slate-500 font-medium text-sm">${v.opd}</p></div>
+                        <div class="ml-auto"><span class="bg-slate-800 text-white px-4 py-2 rounded-lg text-lg font-bold shadow-md">${v.nopol}</span></div>
+                    </div>
+                    
+                    <h2 class="text-sm font-bold text-blue-800 uppercase tracking-wider mb-4"><i class="fas fa-info-circle mr-2"></i> Identitas & Registrasi</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-sm mb-8 bg-slate-50 p-6 rounded-2xl border shadow-inner">
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Kode Barang</p><p class="font-mono mt-1 font-bold">${v.kodeBrg || '-'}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">No Register</p><p class="font-mono mt-1 font-bold">${v.noReg||'-'}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Merk / Type</p><p class="font-bold mt-1">${v.merk}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Jenis / Tahun</p><p class="font-bold mt-1">${v.jenis} / ${v.tahun}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Kode OPD / UPB</p><p class="font-mono mt-1 font-bold text-blue-700">${v.kodeOpd}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Status BPKB</p><p class="font-bold mt-1 text-amber-600">${v.status}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Kelengkapan</p><p class="font-bold mt-1 ${v.kelengkapan==='Lengkap'?'text-emerald-600':'text-red-600'}">${v.kelengkapan}</p></div>
+                        <div><p class="text-[10px] text-slate-400 uppercase font-bold">Masa Pajak</p><p class="font-bold mt-1 text-xs">1T: ${formatDateID(v.pjk1)}<br>5T: ${formatDateID(v.pjk5)}</p></div>
+                    </div>
+                    
+                    <h2 class="text-sm font-bold text-blue-800 uppercase tracking-wider mb-4 mt-8"><i class="fas fa-folder-open mr-2"></i> Pratinjau Kelengkapan Dokumen Fisik/Scan</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+                        ${renderDocCardInline('BPKB Asli', v.fileBpkb, bpkbData)}
+                        ${renderDocCardInline('Pajak 1 Thn', v.filePjk1, pjk1Data)}
+                        ${renderDocCardInline('Pajak 5 Thn', v.filePjk5, pjk5Data)}
+                        ${renderDocCardInline('Foto Fisik', v.fileFisik, fisikData)}
+                        ${renderDocCardInline('BAST Pengguna', v.fileBast, bastData)}
+                    </div>
+                </div>
+            </body></html>`;
+            
+            newWindow.document.open();
+            newWindow.document.write(htmlContent);
+            newWindow.document.close();
+        }
+        
+        loadContent();
+    }
+
+    // --- TRANSAKSI PEMINJAMAN ---
+    function renderLoan(el, t) {
+        t.innerText = "Transaksi Peminjaman BPKB";
+        let allowedOpdSearch = state.viewAsOpd || state.currentUser.kode;
+        const isAdmin = ['admin', 'super_admin'].includes(state.currentUser.role);
+        
+        const availVehicles = state.vehicles.filter(v => v.status === 'Tersedia' && v.kodeOpd.startsWith(isAdmin && !state.viewAsOpd ? '' : allowedOpdSearch));
+
+        el.innerHTML = `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Form -->
+                <div class="lg:col-span-3 bg-white rounded-3xl p-6 shadow-sm border h-fit sticky top-4">
+                    <h4 class="font-extrabold text-sm uppercase border-b pb-3 mb-4"><i class="fas fa-file-signature text-kem-primary mr-2 icon-3d"></i> Buat Permohonan</h4>
+                    <div class="space-y-4 text-sm">
+                        <div class="bg-slate-50 p-3 rounded-xl border shadow-inner">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="block text-[10px] font-bold">Pilih BPKB Tersedia</label>
+                                <span id="loan-sel-count" class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm">0 Terpilih</span>
+                            </div>
+                            <input type="text" id="search-bpkb-loan" onkeyup="filterLoanBpkb()" placeholder="Cari Nopol..." class="w-full p-2 border rounded-lg text-xs bg-white mb-2 outline-none focus:border-blue-500 shadow-sm">
+                            <div class="h-40 overflow-y-auto custom-scroll border bg-white p-1 rounded-lg" id="multi-select-bpkb">
+                                ${availVehicles.length === 0 ? `<p class="text-[10px] p-4 text-center text-slate-400">Tidak ada BPKB tersedia${isAdmin&&!state.viewAsOpd?'<br>(Pilih Filter OPD di Atas)':''}</p>` : 
+                                  availVehicles.map(v => `<label class="flex gap-3 text-xs p-2 hover:bg-blue-50 cursor-pointer bpkb-item rounded"><input type="checkbox" value="${v.id}" class="cb-custom bpkb-checkbox mt-0.5" onchange="updateLoanCount()"><div class="flex-1"><span class="font-bold nopol-text">${v.nopol}</span> <span class="text-[9px] block text-slate-500">${v.merk} | ${v.kodeOpd}</span></div></label>`).join('')}
+                            </div>
+                        </div>
+                        <div><label class="block text-[10px] font-bold uppercase mb-1">Nomor Surat</label><input type="text" id="l-nosurat" class="w-full p-2.5 border rounded-lg outline-none bg-slate-50 text-xs focus:border-kem-primary transition-colors"></div>
+                        <div><label class="block text-[10px] font-bold uppercase mb-1">Nama Peminjam</label><input type="text" id="l-nama" class="w-full p-2.5 border rounded-lg outline-none bg-slate-50 text-xs focus:border-kem-primary transition-colors"></div>
+                        <div><label class="block text-[10px] font-bold uppercase mb-1">Tgl Ambil</label><input type="date" id="l-tgl" value="${new Date().toISOString().split('T')[0]}" class="w-full p-2.5 border rounded-lg text-xs bg-slate-50 focus:border-kem-primary transition-colors"></div>
+                        <div><label class="block text-[10px] font-bold uppercase mb-1">Tgl Kembali (Est)</label><input type="date" id="l-est" class="w-full p-2.5 border rounded-lg text-xs bg-slate-50 focus:border-kem-primary transition-colors"></div>
+                        <div><label class="block text-[10px] font-bold uppercase mb-1">Upload Surat <span class="text-red-500">*WAJIB (PDF)</span></label><input type="file" id="l-file" accept=".pdf" class="w-full text-xs border bg-slate-50 p-2 rounded-lg"></div>
+                        ${hasPerm('add', 'loan') ? `<button onclick="submitLoan()" id="btn-submit-loan" class="w-full py-3 bg-kem-primary text-white font-bold rounded-xl shadow mt-2 hover:bg-blue-800 transition-all active:scale-95">Kirim Permohonan</button>` : `<p class="text-xs text-red-500 italic mt-2">Akun Anda tidak memiliki hak akses menambah permohonan.</p>`}
+                    </div>
+                </div>
+                
+                <!-- Riwayat -->
+                <div class="lg:col-span-9 bg-white rounded-3xl shadow-sm border overflow-hidden flex flex-col">
+                    <div class="flex justify-between items-center p-5 border-b bg-slate-50">
+                        <div class="flex items-center gap-3">
+                            <h4 class="font-extrabold text-sm uppercase"><i class="fas fa-list-alt text-kem-primary mr-2 icon-3d"></i> Riwayat Peminjaman</h4>
+                            ${hasPerm('del', 'loan') ? `<button onclick="bulkDelete('loans')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow hover:bg-red-700 hidden transition-colors" id="btn-del-loans"><i class="fas fa-trash mr-1"></i> Hapus Terpilih</button>` : ''}
+                        </div>
+                        <div class="flex gap-2">
+                            ${hasPerm('print', 'loan') ? `<button onclick="exportLoanHistoryExcel()" class="bg-emerald-600 text-white px-3 py-1.5 rounded shadow text-[10px] font-bold hover:bg-emerald-700 transition-colors"><i class="fas fa-file-excel mr-1"></i> Excel</button>
+                            <button onclick="exportLoanHistoryPDF()" class="bg-red-600 text-white px-3 py-1.5 rounded shadow text-[10px] font-bold hover:bg-red-700 transition-colors"><i class="fas fa-file-pdf mr-1"></i> PDF</button>` : ''}
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto custom-scroll">
+                        <table class="w-full text-left text-sm whitespace-nowrap" id="loan-history-table">
+                            <thead class="bg-white font-bold text-[10px] uppercase border-b text-slate-500 tracking-wider">
+                                <tr>
+                                    ${hasPerm('del', 'loan') ? `<th class="p-4 w-10 text-center"><input type="checkbox" class="cb-custom" onchange="toggleAll(this, '.cb-loans'); document.getElementById('btn-del-loans').classList.toggle('hidden', !this.checked);"></th>` : ''}
+                                    <th class="p-4">NO</th>
+                                    <th class="p-4">ID PINJAM</th>
+                                    <th class="p-4">KODE OPD/UPB</th>
+                                    <th class="p-4">KENDARAAN (NOPOL - MERK)</th>
+                                    <th class="p-4">OPD / UPB</th>
+                                    <th class="p-4">PEMINJAM</th>
+                                    <th class="p-4">TGL PINJAM</th>
+                                    <th class="p-4 text-emerald-600">TGL KEMBALI</th>
+                                    <th class="p-4 text-center">STATUS</th>
+                                    <th class="p-4 text-center">SURAT</th>
+                                    <th class="p-4 text-center">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="loan-history-body" class="divide-y divide-slate-100 text-slate-700">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="loan-pagination"></div>
+                </div>
+            </div>
+        `;
+        filterLoanHistory();
+    }
+
+    function updateLoanCount() {
+        const count = document.querySelectorAll('.bpkb-checkbox:checked').length;
+        document.getElementById('loan-sel-count').innerText = count + ' Terpilih';
+    }
+
+    function filterLoanHistory() {
+        let myLoans = getAccessibleLoans();
+        const start = (pages.loan - 1) * itemsPerPage;
+        const paginatedData = myLoans.slice(start, start + itemsPerPage);
+
+        document.getElementById('loan-history-body').innerHTML = renderLoanRows(paginatedData, start);
+        document.getElementById('loan-pagination').innerHTML = renderPaginationUI(myLoans.length, 'loan');
+    }
+
+    function renderLoanRows(data, startIndex) {
+        const checkDel = hasPerm('del', 'loan');
+        if(data.length === 0) return `<tr><td colspan="${checkDel ? 12 : 11}" class="text-center py-6 text-slate-400">Belum ada riwayat peminjaman</td></tr>`;
+        return data.map((l, i) => {
+            const vText = l.items.map(vid => state.vehicles.find(vx=>vx.id == vid)).filter(Boolean)
+                .map((v, idx) => `<div class="mb-1"><span class="text-slate-400 mr-1">${idx+1}.</span> <span class="font-bold text-slate-800">${v.nopol}</span> - <span class="text-slate-500">${v.merk}</span></div>`).join('');
+            return `
+            <tr class="hover:bg-slate-50 text-xs">
+                ${checkDel ? `<td class="p-4 text-center"><input type="checkbox" value="${l.id}" class="cb-custom cb-loans" onchange="document.getElementById('btn-del-loans').classList.remove('hidden')"></td>` : ''}
+                <td class="p-4 font-bold text-slate-500">${startIndex + i + 1}</td>
+                <td class="p-4 align-top font-mono font-bold text-kem-primary">${l.id.split('/')[1] || l.id}</td>
+                <td class="p-4 align-top font-mono text-[10px] font-bold">${l.kodeOpd}</td>
+                <td class="p-4 align-top">${vText}</td>
+                <td class="p-4 align-top whitespace-normal min-w-[150px] leading-snug">${l.opd}</td>
+                <td class="p-4 align-top font-bold">${l.peminjam}</td>
+                <td class="p-4 align-top">${formatDateID(l.tgl)}</td>
+                <td class="p-4 align-top font-bold text-emerald-600">${formatDateID(l.tglKembali)}</td>
+                <td class="p-4 align-top text-center"><span class="px-2 py-1 rounded text-[9px] font-bold uppercase border shadow-sm ${l.status==='Disetujui'?'bg-emerald-50 text-emerald-700 border-emerald-200':l.status==='Selesai'?'bg-slate-100 text-slate-600 border-slate-200':'bg-amber-50 text-amber-700 border-amber-200'}">${l.status}</span></td>
+                <td class="p-4 align-top text-center">
+                    ${l.file === 'Terlampir' ? `<button onclick="viewSuratTab('${l.id}')" class="text-red-500 hover:text-red-700 font-bold drop-shadow transition-transform hover:scale-110" title="Lihat Surat"><i class="fas fa-file-pdf text-lg"></i></button>` : '-'}
+                </td>
+                <td class="p-4 align-top">
+                    <div class="flex flex-wrap gap-1.5 w-full max-w-[140px]">
+                        ${hasPerm('edit', 'loan') && l.status === 'Menunggu' ? `<button onclick="accLoan('${l.id}')" class="px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-bold rounded shadow-sm transition-colors whitespace-nowrap"><i class="fas fa-check mr-1"></i> Setujui</button>` : ''}
+                        ${hasPerm('edit', 'loan') && l.status === 'Disetujui' ? `<button onclick="openFinishLoanModal('${l.id}')" class="px-2 py-1 bg-slate-600 hover:bg-slate-700 text-white text-[9px] font-bold rounded shadow-sm transition-colors whitespace-nowrap"><i class="fas fa-flag-checkered mr-1"></i> Selesaikan</button>` : ''}
+                        ${(l.status === 'Disetujui' || l.status === 'Selesai') && hasPerm('print', 'loan') ? `<button onclick="cetakKartuKendali('${l.id}')" class="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-bold rounded shadow-sm whitespace-nowrap transition-colors"><i class="fas fa-print mr-1"></i> Cetak</button>` : ''}
+                        ${hasPerm('edit', 'loan') ? `<button onclick="editLoanModal('${l.id}')" class="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white text-[9px] font-bold rounded shadow-sm transition-colors whitespace-nowrap"><i class="fas fa-edit mr-1"></i> Edit</button>` : ''}
+                        ${hasPerm('del', 'loan') ? `<button onclick="deleteSingleLoan('${l.id}')" class="px-2 py-1 bg-red-500 hover:bg-red-600 text-white text-[9px] font-bold rounded shadow-sm transition-colors whitespace-nowrap"><i class="fas fa-trash mr-1"></i> Hapus</button>` : ''}
+                    </div>
+                </td>
+            </tr>`
+        }).join('');
+    }
+
+    function filterLoanBpkb() {
+        const input = document.getElementById("search-bpkb-loan").value.toLowerCase();
+        const labels = document.querySelectorAll(".bpkb-item");
+        labels.forEach(label => {
+            const text = label.querySelector(".nopol-text").innerText.toLowerCase();
+            label.style.display = text.includes(input) ? "flex" : "none";
+        });
+    }
+
+    async function submitLoan() {
+        document.getElementById('btn-submit-loan').innerText = "Memproses...";
+        document.getElementById('btn-submit-loan').disabled = true;
+
+        const cbs = document.querySelectorAll('.bpkb-checkbox:checked');
+        const sIds = Array.from(cbs).map(cb => parseInt(cb.value));
+        if(sIds.length === 0) { toast('Pilih minimal 1 BPKB', 'error'); document.getElementById('btn-submit-loan').innerText = "Kirim Permohonan"; document.getElementById('btn-submit-loan').disabled = false; return; }
+
+        if(document.getElementById('l-file').files.length === 0) {
+            toast('<b>Peringatan:</b> Anda WAJIB melampirkan Upload Surat (PDF)!', 'error');
+            document.getElementById('btn-submit-loan').innerText = "Kirim Permohonan"; document.getElementById('btn-submit-loan').disabled = false; return;
+        }
+
+        const v1 = state.vehicles.find(v => v.id === sIds[0]);
+        const idFormat = `000.2.3.2/${Math.floor(Math.random()*9000)+1000}/${ROMANS[new Date().getMonth()]}/Aset/${state.loginYear}`;
+        
+        const noSurat = document.getElementById('l-nosurat').value;
+        const peminjam = document.getElementById('l-nama').value;
+        if(!noSurat || !peminjam) { toast('Lengkapi nomor surat dan nama peminjam!', 'error'); document.getElementById('btn-submit-loan').innerText = "Kirim Permohonan"; document.getElementById('btn-submit-loan').disabled = false; return; }
+
+        const fileId = await handleFileSave('l-file', 'SURAT');
+
+        const data = {
+            id: idFormat,
+            noSurat: noSurat,
+            peminjam: peminjam,
+            tgl: document.getElementById('l-tgl').value,
+            est: document.getElementById('l-est').value,
+            tglKembali: null,
+            items: sIds, 
+            opd: v1.opd, 
+            kodeOpd: v1.kodeOpd, 
+            status: 'Menunggu',
+            file: 'Terlampir',
+            urlFile: fileId
+        };
+
+        state.loans.unshift(data);
+        logAction(`Mengajukan permohonan pinjam BPKB ${data.id}`);
+        saveState();
+        toast('Permohonan diajukan', 'success');
+        pages.loan = 1;
+        navigate('loan');
+    }
+
+    function editLoanModal(id) {
+        const l = state.loans.find(x => x.id === id);
+        if(!l) return;
+        const html = `
+            <div class="p-5 border-b bg-kem-primary text-white flex justify-between rounded-t-2xl">
+                <h3 class="font-bold uppercase tracking-wider"><i class="fas fa-edit icon-3d mr-2"></i> Edit Peminjaman BPKB</h3>
+                <button onclick="closeModal()" class="hover:text-amber-300"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 bg-white space-y-4">
+                <p class="text-xs text-slate-500 bg-slate-50 p-2 rounded border border-slate-200">Mengedit detail permohonan ID: <b class="text-kem-primary">${l.id}</b></p>
+                <div><label class="block text-xs font-bold uppercase mb-1">Nomor Surat</label><input type="text" id="el-nosurat" value="${l.noSurat}" class="w-full p-2.5 border rounded-lg bg-slate-50 text-xs outline-none focus:border-kem-primary transition-colors"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Nama Peminjam</label><input type="text" id="el-nama" value="${l.peminjam}" class="w-full p-2.5 border rounded-lg bg-slate-50 text-xs outline-none focus:border-kem-primary transition-colors"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Tanggal Pinjam</label><input type="date" id="el-tgl" value="${l.tgl}" class="w-full p-2.5 border rounded-lg text-xs bg-slate-50 outline-none focus:border-kem-primary transition-colors"></div>
+                <div><label class="block text-xs font-bold uppercase mb-1">Tanggal Kembali (Estimasi)</label><input type="date" id="el-est" value="${l.est||''}" class="w-full p-2.5 border rounded-lg text-xs bg-slate-50 outline-none focus:border-kem-primary transition-colors"></div>
+            </div>
+            <div class="p-5 bg-slate-50 border-t flex justify-end gap-2">
+                <button onclick="closeModal()" class="px-6 py-2 bg-slate-200 text-slate-700 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-300 transition-colors">Batal</button>
+                <button onclick="saveEditLoan('${id}')" class="px-6 py-2 bg-kem-primary text-white font-bold rounded-lg shadow-md hover:bg-blue-800 transition-colors">Simpan Perubahan</button>
+            </div>
+        `;
+        openModal(html);
+    }
+
+    function saveEditLoan(id) {
+        const l = state.loans.find(x => x.id === id);
+        if(l) {
+            l.noSurat = document.getElementById('el-nosurat').value;
+            l.peminjam = document.getElementById('el-nama').value;
+            l.tgl = document.getElementById('el-tgl').value;
+            l.est = document.getElementById('el-est').value;
+            logAction(`Mengedit detail riwayat pinjaman ${id}`);
+            saveState();
+            toast('Perubahan riwayat berhasil disimpan', 'success');
+            closeModal();
+            filterLoanHistory();
+        }
+    }
+
+    function deleteSingleLoan(id) {
+        if(confirm('Apakah Anda yakin ingin menghapus riwayat peminjaman ini secara permanen?\n\nCATATAN: Jika status BPKB masih "Disetujui" (sedang dipinjam), status BPKB akan dikembalikan menjadi "Tersedia".')) {
+            const l = state.loans.find(x => x.id === id);
+            if(l && l.status === 'Disetujui') {
+                l.items.forEach(vid => { let v = state.vehicles.find(vx=>vx.id===vid); if(v) v.status='Tersedia'; });
+            }
+            state.loans = state.loans.filter(x => x.id !== id);
+            logAction(`Menghapus riwayat peminjaman ${id}`);
+            saveState();
+            toast('Riwayat pinjaman berhasil dihapus', 'success');
+            filterLoanHistory();
+        }
+    }
+
+    function viewSuratTab(loanId) {
+        const l = state.loans.find(lx => lx.id === loanId);
+        if(!l) return;
+        
+        const newWindow = window.open('', '_blank');
+        newWindow.document.write('<html><head><title>Memuat Surat...</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="flex items-center justify-center h-screen bg-slate-100"><div class="text-xl font-bold text-slate-500 animate-pulse">Menyiapkan Surat...</div></body></html>');
+        
+        localforage.getItem(l.urlFile).then(fileData => {
+            let viewerHtml = `<div class="flex flex-col items-center justify-center h-96 text-slate-400 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl"><i class="fas fa-file-archive text-5xl mb-4"></i><p class="font-bold">File Surat Tidak Ditemukan di Database Lokal.</p></div>`;
+            
+            if(fileData) {
+                const blobUrl = createBlobUrl(fileData);
+                viewerHtml = `
+                   <div class="text-center mb-6">
+                    <a href="${blobUrl}" download="Surat_Permohonan_${l.noSurat.replace(/\\//g,'_')}.pdf" class="inline-block px-5 py-2.5 bg-kem-primary text-white rounded-lg font-bold text-sm shadow-md hover:bg-blue-800 transition-colors mr-2"><i class="fas fa-download mr-1"></i> Unduh File Asli Ke Folder</a>
+                    <button onclick="window.print()" class="px-5 py-2.5 bg-emerald-600 text-white rounded-lg font-bold text-sm shadow-md hover:bg-emerald-700 transition-colors"><i class="fas fa-print mr-1"></i> Cetak Dokumen</button>
+                   </div>
+                   <iframe src="${blobUrl}" class="w-full h-screen border-2 border-slate-300 rounded-lg shadow-inner"></iframe>
+                `;
+            }
+
+            const htmlContent = `
+                <!DOCTYPE html><html><head><title>Surat - ${l.noSurat}</title>
+                <script src="https://cdn.tailwindcss.com"><\/script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"></head>
+                <body class="bg-slate-100 p-8">
+                    <div class="max-w-4xl mx-auto bg-white p-8 rounded-2xl shadow-xl">
+                        <div class="text-center border-b-2 border-slate-800 pb-4 mb-6">
+                            <h2 class="text-2xl font-extrabold text-slate-800 uppercase tracking-widest">Peminjaman BPKB Tahun ${state.loginYear}</h2>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 text-sm font-medium text-slate-700 mb-8 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                            <div><span class="text-slate-400 text-[10px] uppercase font-bold block">Nomor Surat</span><span class="font-bold text-slate-800">${l.noSurat}</span></div>
+                            <div><span class="text-slate-400 text-[10px] uppercase font-bold block">ID Pinjam</span><span class="font-mono text-kem-primary font-bold">${l.id.split('/')[1] || l.id}</span></div>
+                            <div><span class="text-slate-400 text-[10px] uppercase font-bold block">Kode OPD/UPB</span><span class="font-mono">${l.kodeOpd}</span></div>
+                            <div><span class="text-slate-400 text-[10px] uppercase font-bold block">Nama OPD / UPB</span><span>${l.opd}</span></div>
+                            <div class="col-span-2"><span class="text-slate-400 text-[10px] uppercase font-bold block">Nama Peminjam</span><span class="font-bold text-lg text-slate-800">${l.peminjam}</span></div>
+                        </div>
+                        ${viewerHtml}
+                    </div>
+                </body></html>
+            `;
+            newWindow.document.open();
+            newWindow.document.write(htmlContent);
+            newWindow.document.close();
+        });
+    }
+
+    function accLoan(id) {
+        const l = state.loans.find(lx => lx.id === id);
+        if(l) {
+            l.status = 'Disetujui';
+            l.items.forEach(vid => { let v = state.vehicles.find(vx=>vx.id===vid); if(v) v.status='Dipinjam'; });
+            logAction(`Menyetujui pinjaman ${id}`);
+            saveState(); toast('Disetujui', 'success'); filterLoanHistory(); checkNotifications();
+        }
+    }
+
+    function openFinishLoanModal(id) {
+        const l = state.loans.find(lx => lx.id === id);
+        if(!l) return;
+        const html = `
+            <div class="p-5 border-b bg-slate-800 text-white flex justify-between rounded-t-2xl"><h3 class="font-bold uppercase tracking-wider"><i class="fas fa-check-circle text-emerald-400 mr-2 icon-3d"></i> Penyelesaian Peminjaman</h3></div>
+            <div class="p-6 bg-white space-y-4">
+                <p class="text-sm font-medium text-slate-600 mb-2">Peminjam: <b>${l.peminjam}</b><br>ID: ${l.id}</p>
+                <div>
+                    <label class="block text-xs font-bold uppercase mb-2">Tanggal Dikembalikan BPKB</label>
+                    <input type="date" id="input-tgl-kembali" value="${new Date().toISOString().split('T')[0]}" class="w-full p-3 border rounded-xl outline-none focus:border-emerald-500 transition-colors">
+                </div>
+            </div>
+            <div class="p-5 bg-slate-50 border-t flex justify-end gap-2"><button onclick="closeModal()" class="px-6 py-2 bg-slate-200 rounded-lg text-sm font-bold hover:bg-slate-300">Batal</button><button onclick="processFinishLoan('${id}')" class="px-6 py-2 bg-emerald-600 text-white font-bold rounded-lg shadow hover:bg-emerald-700 transition-colors">Konfirmasi Selesai</button></div>
+        `;
+        openModal(html);
+    }
+
+    function processFinishLoan(id) {
+        const tglKembali = document.getElementById('input-tgl-kembali').value;
+        if(!tglKembali) return toast('Tanggal pengembalian wajib diisi!', 'error');
+
+        const l = state.loans.find(lx => lx.id === id);
+        if(l) {
+            l.status = 'Selesai';
+            l.tglKembali = tglKembali;
+            l.items.forEach(vid => { let v = state.vehicles.find(vx=>vx.id===vid); if(v) v.status='Tersedia'; });
+            logAction(`Menyelesaikan pinjaman ${id}`);
+            saveState(); toast('Peminjaman Selesai', 'success'); closeModal(); filterLoanHistory(); checkNotifications();
+        }
+    }
+
+    function cetakKartuKendali(loanId) {
+        const l = state.loans.find(lx => lx.id === loanId);
+        const vDatas = l.items.map(vid => state.vehicles.find(vx => vx.id === vid)).filter(Boolean);
+        const nopols = vDatas.map((v, idx) => `${idx+1}. ${v.nopol}`).join('\n');
+        const merks = vDatas.map((v, idx) => `${idx+1}. ${v.merk}`).join('\n');
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'a4');
+        
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+        doc.text("KARTU KENDALI PEMINJAMAN BPKB", doc.internal.pageSize.getWidth()/2, 50, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(12);
+        doc.text(`Nomor : ${l.id}`, doc.internal.pageSize.getWidth()/2, 70, { align: 'center' });
+        
+        const startY = 110; const lh = 20; const col1 = 50; const col2 = 200;
+
+        doc.text("Nomor Surat", col1, startY); doc.text(`: ${l.noSurat}`, col2, startY);
+        doc.text("Nomor", col1, startY + lh); doc.text(`: ${l.id}`, col2, startY + lh);
+        
+        const splitNopol = doc.splitTextToSize(`: \n${nopols}`, 300);
+        doc.text("Nomor Polisi", col1, startY + 2*lh); doc.text(splitNopol, col2, startY + 2*lh);
+        
+        let ny = startY + 2*lh + (splitNopol.length * 15);
+        const splitMerk = doc.splitTextToSize(`: \n${merks}`, 300);
+        doc.text("Merk/Type", col1, ny); doc.text(splitMerk, col2, ny);
+        
+        ny = ny + (splitMerk.length * 15);
+        doc.text("Kode OPD", col1, ny); doc.text(`: ${l.kodeOpd}`, col2, ny);
+        doc.text("Nama OPD/UPB", col1, ny + lh); doc.text(`: ${l.opd}`, col2, ny + lh);
+        doc.text("Tanggal Pinjam", col1, ny + 2*lh); doc.text(`: ${formatDateID(l.tgl)}`, col2, ny + 2*lh);
+        doc.text("Tgl Estimasi Kembali", col1, ny + 3*lh); doc.text(`: ${formatDateID(l.est)||'-'}`, col2, ny + 3*lh);
+        doc.text("Nama Peminjam", col1, ny + 4*lh); doc.text(`: ${l.peminjam}`, col2, ny + 4*lh);
+
+        const sy1 = ny + 7*lh;
+        doc.text("Peminjaman,", col1, sy1); doc.text(`Cilegon, ${formatDateID(l.tgl)}`, 400, sy1);
+        doc.text("Peminjam,", col1, sy1 + lh); doc.text("Petugas Aset,", 400, sy1 + lh);
+        doc.text(`(${l.peminjam})`, col1, sy1 + 5*lh); doc.text("(......................................)", 400, sy1 + 5*lh);
+
+        const sy2 = sy1 + 7*lh;
+        doc.text("Pengembalian,", col1, sy2); doc.text(`Cilegon, ${l.tglKembali ? formatDateID(l.tglKembali) : ''}`, 400, sy2);
+        doc.text("Peminjam,", col1, sy2 + lh); doc.text("Petugas Aset,", 400, sy2 + lh);
+        doc.text(`(${l.peminjam})`, col1, sy2 + 5*lh); doc.text("(......................................)", 400, sy2 + 5*lh);
+
+        const dataUrl = doc.output('bloburl');
+        downloadFileWithPrompt(dataUrl, `Kartu_Kendali_${l.id.replace(/\//g,'_')}.pdf`, 'Transaksi Peminjaman BPKB');
+    }
+
+    function exportLoanHistoryExcel() {
+        let myLoans = getAccessibleLoans();
+        
+        const tempTable = document.createElement('table');
+        tempTable.innerHTML = `<thead><tr><th>ID PINJAM</th><th>KODE OPD</th><th>NAMA OPD</th><th>PEMINJAM</th><th>TGL PINJAM</th><th>TGL KEMBALI</th><th>STATUS</th></tr></thead><tbody>
+        ${myLoans.map(l => `<tr><td>${l.id}</td><td>${l.kodeOpd}</td><td>${l.opd}</td><td>${l.peminjam}</td><td>${l.tgl}</td><td>${l.tglKembali}</td><td>${l.status}</td></tr>`).join('')}</tbody>`;
+
+        const wb = XLSX.utils.table_to_book(tempTable, {sheet:"Riwayat Peminjaman"});
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Riwayat_Peminjaman_${state.loginYear}.xlsx`, 'Transaksi Peminjaman BPKB');
+    }
+
+    function exportLoanHistoryPDF() {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'pt', 'a4');
+        let myLoans = getAccessibleLoans();
+
+        const bodyData = myLoans.map((l, i) => [i+1, l.id.split('/')[1]||l.id, l.kodeOpd, l.opd, l.peminjam, formatDateID(l.tgl), formatDateID(l.tglKembali), l.status]);
+
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+        doc.text("Riwayat & Status Peminjaman BPKB", doc.internal.pageSize.getWidth()/2, 40, { align: 'center' });
+        doc.text(`Tahun Anggaran ${state.loginYear}`, doc.internal.pageSize.getWidth()/2, 60, { align: 'center' });
+        
+        doc.autoTable({ 
+            head: [["NO", "ID PINJAM", "KODE OPD", "NAMA OPD", "PEMINJAM", "TGL PINJAM", "TGL KEMBALI", "STATUS"]],
+            body: bodyData, startY: 80, styles: { fontSize: 8 }, headStyles: { fillColor: [30, 58, 138] }
+        });
+        
+        const dataUrl = doc.output('bloburl');
+        downloadFileWithPrompt(dataUrl, `Riwayat_Peminjaman_${state.loginYear}.pdf`, 'Transaksi Peminjaman BPKB');
+    }
+
+    // --- MODAL UPDATE PAJAK & BAST ---
+    function renderUpdateDoc(el, t) {
+        t.innerText = "Modul Update Dokumen Berkala";
+        
+        el.innerHTML = `
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200 flex flex-col">
+                <div class="flex justify-between items-center p-6 border-b">
+                    <div class="flex items-center gap-3">
+                        <h4 class="font-extrabold text-sm uppercase"><i class="fas fa-file-invoice text-kem-primary mr-2 icon-3d"></i> Pilih Kendaraan</h4>
+                        ${hasPerm('del', 'update') ? `<button onclick="bulkDelete('vehicles')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow hover:bg-red-700 hidden" id="btn-del-docs"><i class="fas fa-trash mr-1"></i> Hapus Terpilih</button>` : ''}
+                    </div>
+                    ${hasPerm('imp', 'update') ? `<button onclick="openImportPajakModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition-colors"><i class="fas fa-file-import mr-1"></i> Import Update Pajak</button>` : ''}
+                </div>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-left text-sm whitespace-nowrap">
+                        <thead class="bg-slate-50 font-bold text-[10px] uppercase border-y tracking-wider">
+                            <tr>
+                                ${hasPerm('del', 'update') ? `<th class="p-3 w-10 text-center"><input type="checkbox" class="cb-custom" onchange="toggleAll(this, '.cb-docs'); document.getElementById('btn-del-docs').classList.toggle('hidden', !this.checked);"></th>` : ''}
+                                <th class="p-3">NO</th>
+                                <th class="p-3">KENDARAAN (MERK/TYPE)</th>
+                                <th class="p-3">KODE OPD/UPB</th>
+                                <th class="p-3">NAMA OPD/UPB</th>
+                                <th class="p-3">TAHUN</th>
+                                <th class="p-3">MASA PAJAK</th>
+                                <th class="p-3">STATUS</th>
+                                <th class="p-3 text-center">AKSI UPDATE</th>
+                            </tr>
+                        </thead>
+                        <tbody id="update-doc-body" class="divide-y text-slate-700">
+                        </tbody>
+                    </table>
+                </div>
+                <div id="update-pagination"></div>
+            </div>
+        `;
+        filterUpdateDocs();
+    }
+
+    function filterUpdateDocs() {
+        const myVehicles = state.vehicles.filter(v => canAccessVehicle(v));
+        const start = (pages.upd - 1) * itemsPerPage;
+        const paginatedData = myVehicles.slice(start, start + itemsPerPage);
+
+        document.getElementById('update-doc-body').innerHTML = renderUpdateDocRows(paginatedData, start);
+        document.getElementById('update-pagination').innerHTML = renderPaginationUI(myVehicles.length, 'upd');
+    }
+
+    function renderUpdateDocRows(data, startIndex) {
+        if(data.length === 0) return `<tr><td colspan="${hasPerm('del', 'update') ? 9 : 8}" class="text-center py-6 text-slate-400">Data tidak ditemukan</td></tr>`;
+        return data.map((v, i) => `
+            <tr class="hover:bg-slate-50">
+                ${hasPerm('del', 'update') ? `<td class="p-3 text-center"><input type="checkbox" value="${v.id}" class="cb-custom cb-docs" onchange="document.getElementById('btn-del-docs').classList.remove('hidden')"></td>` : ''}
+                <td class="p-3 font-bold text-slate-500">${startIndex + i+1}</td>
+                <td class="p-3"><span class="font-bold text-slate-800">${v.nopol}</span><br><span class="text-[10px] text-slate-500">${v.merk}</span></td>
+                <td class="p-3 font-mono text-[10px] font-bold">${v.kodeOpd}</td>
+                <td class="p-3 text-xs whitespace-normal min-w-[150px] leading-snug">${v.opd}</td>
+                <td class="p-3 text-xs font-bold">${v.tahun}</td>
+                <td class="p-3 text-xs">1 Thn: <span class="${new Date(v.pjk1)<new Date()?'text-red-500 font-bold':''}">${formatDateID(v.pjk1)}</span><br>5 Thn: <span class="${new Date(v.pjk5)<new Date()?'text-red-500 font-bold':''}">${formatDateID(v.pjk5)}</span></td>
+                <td class="p-3 text-[10px]"><span class="bg-blue-50 px-2 py-1 rounded border shadow-sm ${v.kelengkapan==='Lengkap'?'text-blue-700':'text-red-600'}">Kelengkapan: ${v.kelengkapan}</span><br><span class="mt-1 bg-slate-50 px-2 py-1 rounded block border shadow-sm">BAST: ${v.fileBast==='Ada'?'Terlampir':'Kosong'}</span></td>
+                <td class="p-3 text-center">
+                    ${hasPerm('edit', 'update') ? `<button onclick="openFormUpdateDoc(${v.id}, 'pajak')" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 text-[10px] rounded mr-1 font-bold shadow-sm transition-colors"><i class="fas fa-calendar-plus mr-1"></i> Pajak</button>
+                    <button onclick="openFormUpdateDoc(${v.id}, 'bast')" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-1.5 text-[10px] rounded font-bold shadow-sm transition-colors"><i class="fas fa-file-contract mr-1"></i> BAST</button>` : '-'}
+                </td>
+            </tr>`).join('');
+    }
+
+    function openFormUpdateDoc(id, type) {
+        const v = state.vehicles.find(vx => vx.id === id);
+        let formContent = type === 'pajak' ? `
+            <label class="block text-xs font-bold mb-2">Jenis Pajak</label>
+            <select id="u-jns" onchange="document.getElementById('u-p5').disabled = this.value==='1'" class="w-full p-2.5 border rounded-lg mb-4 bg-slate-50 outline-none"><option value="1">1 Tahun</option><option value="5">5 Tahun</option></select>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div><label class="text-xs font-bold block mb-1">Masa Baru 1 Thn</label><input type="date" id="u-p1" value="${v.pjk1}" class="w-full p-2.5 border rounded-lg text-xs bg-slate-50 outline-none focus:border-kem-primary"></div>
+                <div><label class="text-xs font-bold block mb-1">Masa Baru 5 Thn</label><input type="date" id="u-p5" value="${v.pjk5}" disabled class="w-full p-2.5 border rounded-lg text-xs bg-slate-100 outline-none focus:border-kem-primary"></div>
+            </div>
+            <label class="block text-xs font-bold mb-2">Upload Bukti PDF/Img</label><input type="file" id="u-file" accept="image/*,.pdf" class="w-full text-xs border p-1 rounded-lg">
+        ` : `
+            <label class="block text-xs font-bold mb-2">Upload BAST Baru PDF/Img</label><input type="file" id="u-file" accept="image/*,.pdf" class="w-full text-xs mb-4 border p-1 rounded-lg">
+            <label class="flex items-center text-xs font-bold"><input type="checkbox" id="u-manual" class="mr-2 cb-custom" ${v.fileBast==='Ada'?'checked':''}> Tandai Manual BAST Tersedia</label>
+        `;
+
+        openModal(`
+            <div class="p-5 border-b bg-kem-primary text-white flex justify-between rounded-t-2xl"><h3 class="font-bold uppercase tracking-wider"><i class="fas fa-sync-alt icon-3d mr-2"></i> Update ${type.toUpperCase()} - ${v.nopol}</h3><button onclick="closeModal()" class="hover:text-amber-300"><i class="fas fa-times"></i></button></div>
+            <div class="p-6 bg-white">${formContent}</div>
+            <div class="p-5 bg-slate-50 border-t flex justify-end gap-2"><button onclick="closeModal()" class="px-6 py-2.5 bg-slate-200 rounded-lg text-sm font-bold hover:bg-slate-300">Batal</button><button onclick="processUpdateDoc(${id}, '${type}')" id="btn-update-doc" class="px-6 py-2.5 bg-kem-primary text-white font-bold rounded-lg shadow-md hover:bg-blue-800 transition-colors">Simpan Pembaruan</button></div>
+        `);
+    }
+
+    async function processUpdateDoc(id, type) {
+        document.getElementById('btn-update-doc').innerText = "Memproses...";
+        document.getElementById('btn-update-doc').disabled = true;
+
+        const v = state.vehicles.find(vx => vx.id === id);
+        if(type === 'pajak') {
+            v.pjk1 = document.getElementById('u-p1').value;
+            if(document.getElementById('u-jns').value === '5') v.pjk5 = document.getElementById('u-p5').value;
+            if(document.getElementById('u-file').files.length>0) { 
+                v.filePjk1 = 'Ada'; 
+                v.urlPjk1 = await handleFileSave('u-file', 'PJK1'); 
+                if(document.getElementById('u-jns').value === '5') { v.filePjk5 = 'Ada'; v.urlPjk5 = v.urlPjk1; }
+            }
+        } else {
+            const uploaded = document.getElementById('u-file').files.length>0;
+            v.fileBast = (document.getElementById('u-manual').checked || uploaded) ? 'Ada' : 'Belum';
+            if(uploaded) v.urlBast = await handleFileSave('u-file', 'BAST');
+        }
+        
+        const now = new Date();
+        v.kelengkapan = (v.fileBpkb==='Ada'&&v.filePjk1==='Ada'&&v.filePjk5==='Ada'&&v.fileFisik==='Ada' && (new Date(v.pjk1)>=now) && (new Date(v.pjk5)>=now)) ? 'Lengkap' : 'Belum Lengkap';
+        
+        logAction(`Pembaruan ${type.toUpperCase()} untuk ${v.nopol}`);
+        saveState(); toast('Berhasil diperbarui', 'success'); closeModal(); filterUpdateDocs(); checkNotifications();
+    }
+
+    function openImportPajakModal() {
+        const html = `
+            <div class="p-5 border-b bg-slate-800 text-white flex justify-between items-center rounded-t-2xl">
+                <h3 class="text-lg font-bold uppercase tracking-widest"><i class="fas fa-file-excel mr-2 text-emerald-400 icon-3d"></i> Import Masa Berlaku Pajak Massal</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 text-sm bg-slate-50">
+                <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl mb-4 text-blue-800 shadow-sm">
+                    <p class="font-bold mb-1"><i class="fas fa-info-circle mr-1"></i> Format Template Import (.xlsx)</p>
+                    <p class="text-xs mb-3">Kolom persis: <b>Nomor Polisi | Pajak 1 Thn | Pajak 5 Thn</b>.<br>Format Tanggal: <b>DD/MM/YYYY</b> (Contoh: 10/05/2026)</p>
+                    <button onclick="downloadTemplatePajak()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded shadow hover:bg-blue-700 transition-colors"><i class="fas fa-download mr-1"></i> Unduh Template Pajak</button>
+                </div>
+                <div class="space-y-3">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <label class="block text-xs font-bold text-slate-800 mb-2 uppercase border-b pb-1">Cakupan Instansi (OPD)</label>
+                        <input list="imp-pjk-scope-list" id="imp-pjk-scope" class="w-full p-2 border rounded-lg outline-none focus:border-kem-primary text-xs" placeholder="Seluruh OPD/UPB (Otomatis Sesuai Excel) atau Pilih Specific">
+                        <datalist id="imp-pjk-scope-list">
+                            <option value="Seluruh OPD/UPB">
+                            ${state.accounts.filter(a=>a.role==='opd'||a.role==='upb').map(a=>`<option value="${a.kode} | ${a.nama}">`).join('')}
+                        </datalist>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <label class="block text-xs font-bold text-slate-800 mb-2 uppercase">File Excel (.xlsx)</label>
+                        <input type="file" id="file-import-pjk" accept=".xlsx" class="w-full text-xs">
+                    </div>
+                </div>
+            </div>
+            <div class="p-5 bg-white border-t flex justify-end">
+                <button onclick="processImportPajak()" id="btn-do-import-pjk" class="px-8 py-3 bg-emerald-600 text-white font-bold rounded-xl shadow hover:bg-emerald-700 transition-colors"><i class="fas fa-upload mr-1"></i> Mulai Update Pajak</button>
+            </div>
+        `;
+        openModal(html);
+    }
+
+    function downloadTemplatePajak() {
+        const ws = XLSX.utils.aoa_to_sheet([
+            ["Nomor Polisi", "Pajak 1 Thn (DD/MM/YYYY)", "Pajak 5 Thn (DD/MM/YYYY)"],
+            ["A 1234 BCD", "10/05/2026", "10/05/2026"]
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Template_Pajak");
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Template_Import_Pajak.xlsx`, 'Modul Update Dokumen Berkala');
+    }
+
+    function processImportPajak() {
+        const fileInput = document.getElementById('file-import-pjk');
+        if(!fileInput.files.length) return toast('Harap pilih file Excel (.xlsx)', 'error');
+        
+        document.getElementById('btn-do-import-pjk').innerText = "Memproses...";
+        const scopeStr = document.getElementById('imp-pjk-scope').value;
+        const enforceScopeKode = (scopeStr && scopeStr !== 'Seluruh OPD/UPB') ? scopeStr.split('|')[0].trim() : null;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+            
+            let updateCount = 0; let skipCount = 0;
+
+            for(let i = 1; i < jsonData.length; i++) {
+                const row = jsonData[i];
+                if(row.length < 3) continue;
+
+                const nopol = (row[0]||'').toString().toUpperCase(); 
+                const pjk1 = parseExcelDate(row[1]); 
+                const pjk5 = parseExcelDate(row[2]);
+
+                const existingIdx = state.vehicles.findIndex(v => v.nopol === nopol && (!enforceScopeKode || v.kodeOpd.startsWith(enforceScopeKode)));
+
+                if(existingIdx >= 0) {
+                    const ev = state.vehicles[existingIdx];
+                    state.vehicles[existingIdx] = { ...ev, pjk1, pjk5 };
+                    
+                    const now = new Date();
+                    if(ev.fileBpkb==='Ada' && ev.filePjk1==='Ada' && ev.filePjk5==='Ada' && ev.fileFisik==='Ada' && (new Date(pjk1)>=now) && (new Date(pjk5)>=now)) {
+                        state.vehicles[existingIdx].kelengkapan = 'Lengkap';
+                    } else { state.vehicles[existingIdx].kelengkapan = 'Belum Lengkap'; }
+                    
+                    updateCount++;
+                } else { skipCount++; }
+            }
+            saveState(); filterUpdateDocs(); closeModal(); checkNotifications();
+            toast(`Update Selesai: ${updateCount} Kendaraan Diperbarui, ${skipCount} Tidak Ditemukan/Diluar Scope.`, 'success');
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    // --- LAPORAN ASET KENDARAAN ---
+    function renderReports(el, t) {
+        t.innerText = "Laporan Aktivitas Peminjaman";
+        
+        el.innerHTML = `
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 mb-6 p-4 flex flex-col md:flex-row gap-4 items-end">
+                <div class="flex-1">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2">NOMOR POLISI</label>
+                    <input type="text" id="rep-nopol" placeholder="Contoh: A 123" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50 outline-none focus:border-kem-primary transition-colors">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2">BULAN S.D BULAN</label>
+                    <div class="flex items-center gap-2">
+                        <select id="rep-bln1" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50 outline-none focus:border-kem-primary transition-colors"><option value="">Semua</option>${MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select>
+                        <span class="text-slate-400 font-bold">-</span>
+                        <select id="rep-bln2" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50 outline-none focus:border-kem-primary transition-colors"><option value="">Semua</option>${MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('')}</select>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-2">TAHUN</label>
+                    <select id="rep-thn" class="w-full p-2.5 border rounded-lg text-sm bg-slate-50 outline-none focus:border-kem-primary transition-colors"><option value="${state.loginYear}">${state.loginYear}</option></select>
+                </div>
+                <button onclick="pages.rep=1; filterReports()" class="bg-kem-primary hover:bg-blue-800 text-white font-bold px-8 py-2.5 rounded-lg shadow-md text-sm transition-colors"><i class="fas fa-search mr-1"></i> Tampilkan</button>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+                <div class="p-4 border-b bg-slate-50 flex justify-between items-center">
+                    <h4 class="font-extrabold text-sm uppercase text-slate-800"><i class="fas fa-file-contract text-kem-primary mr-2 icon-3d"></i> HASIL PRATINJAU</h4>
+                    <div class="flex gap-2">
+                        ${hasPerm('print', 'report') ? `<button onclick="exportExcel()" class="bg-emerald-600 text-white px-4 py-2 rounded shadow text-[10px] font-bold flex items-center hover:bg-emerald-700 transition-colors"><i class="fas fa-file-excel mr-2"></i> Cetak Excel.xlsx</button>
+                        <button onclick="exportReportPDF()" class="bg-red-600 text-white px-4 py-2 rounded shadow text-[10px] font-bold flex items-center hover:bg-red-700 transition-colors"><i class="fas fa-file-pdf mr-2"></i> Cetak PDF</button>` : ''}
+                    </div>
+                </div>
+                <div class="overflow-x-auto custom-scroll p-0">
+                    <table class="w-full text-left text-sm whitespace-nowrap" id="report-table">
+                        <thead class="bg-white font-bold text-[10px] uppercase text-slate-500 border-b tracking-wider">
+                            <tr>
+                                ${hasPerm('del', 'report') ? `<th class="p-4 w-10 text-center"><input type="checkbox" class="cb-custom" onchange="toggleAll(this, '.cb-loans'); document.getElementById('btn-del-rep').classList.toggle('hidden', !this.checked);"></th>` : ''}
+                                <th class="p-4">NO</th>
+                                <th class="p-4">ID PINJAM</th>
+                                <th class="p-4">KENDARAAN (NOPOL - MERK)</th>
+                                <th class="p-4">KODE OPD/UPB</th>
+                                <th class="p-4">NAMA OPD / UPB PENGGUNA</th>
+                                <th class="p-4">PEMINJAM</th>
+                                <th class="p-4">TGL PINJAM</th>
+                                <th class="p-4 text-emerald-600">TGL KEMBALI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-body" class="divide-y divide-slate-100 text-slate-700">
+                        </tbody>
+                    </table>
+                </div>
+                ${hasPerm('del', 'report') ? `<div class="p-4 bg-slate-50 border-t"><button onclick="bulkDelete('loans')" class="bg-red-600 text-white px-4 py-2 rounded text-xs font-bold shadow hover:bg-red-700 hidden transition-colors" id="btn-del-rep"><i class="fas fa-trash mr-2"></i> Hapus Baris Laporan Terpilih</button></div>` : ''}
+                <div id="rep-pagination"></div>
+            </div>
+        `;
+        filterReports();
+    }
+
+    function filterReports() {
+        const nopol = document.getElementById('rep-nopol') ? document.getElementById('rep-nopol').value.toLowerCase() : '';
+        let myLoans = getAccessibleLoans();
+        
+        let filtered = myLoans.filter(l => {
+            const vData = l.items.map(vid => state.vehicles.find(vx=>vx.id==vid)).filter(Boolean);
+            return nopol === '' || vData.some(v => v.nopol.toLowerCase().includes(nopol));
+        });
+
+        const start = (pages.rep - 1) * itemsPerPage;
+        const paginatedData = filtered.slice(start, start + itemsPerPage);
+
+        document.getElementById('report-body').innerHTML = renderReportRows(paginatedData, start);
+        document.getElementById('rep-pagination').innerHTML = renderPaginationUI(filtered.length, 'rep');
+    }
+
+    function renderReportRows(data, startIndex) {
+        if(data.length === 0) return `<tr><td colspan="${hasPerm('del', 'report') ? 9 : 8}" class="p-6 text-center text-slate-400 text-xs">Data laporan tidak ditemukan</td></tr>`;
+        return data.map((l, i) => {
+            const vText = l.items.map(vid => state.vehicles.find(vx=>vx.id == vid)).filter(Boolean)
+                .map((v, idx) => `<div>${idx+1}. <b>${v.nopol}</b> - ${v.merk}</div>`).join('');
+            return `
+            <tr class="hover:bg-slate-50 text-xs">
+                ${hasPerm('del', 'report') ? `<td class="p-4 text-center"><input type="checkbox" value="${l.id}" class="cb-custom cb-loans" onchange="document.getElementById('btn-del-rep').classList.remove('hidden')"></td>` : ''}
+                <td class="p-4 font-bold text-slate-500">${startIndex + i + 1}</td>
+                <td class="p-4 font-mono font-bold">${l.id.split('/')[1] || l.id}</td>
+                <td class="p-4">${vText}</td>
+                <td class="p-4 font-mono text-[10px] font-bold">${l.kodeOpd}</td>
+                <td class="p-4 whitespace-normal min-w-[150px] leading-snug">${l.opd}</td>
+                <td class="p-4 font-bold">${l.peminjam}</td>
+                <td class="p-4">${formatDateID(l.tgl)}</td> 
+                <td class="p-4 font-bold ${l.status==='Selesai'?'text-emerald-600':'text-amber-600'}">${l.status === 'Selesai' ? formatDateID(l.tglKembali) : 'Belum Kembali'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function exportExcel() {
+        let myLoans = getAccessibleLoans();
+        
+        const tempTable = document.createElement('table');
+        tempTable.innerHTML = `<thead><tr><th>ID PINJAM</th><th>KODE OPD</th><th>NAMA OPD</th><th>PEMINJAM</th><th>TGL PINJAM</th><th>TGL KEMBALI</th><th>STATUS</th></tr></thead><tbody>
+        ${myLoans.map(l => `<tr><td>${l.id}</td><td>${l.kodeOpd}</td><td>${l.opd}</td><td>${l.peminjam}</td><td>${l.tgl}</td><td>${l.tglKembali}</td><td>${l.status}</td></tr>`).join('')}</tbody>`;
+
+        const wb = XLSX.utils.table_to_book(tempTable, {sheet:"Laporan"});
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Laporan_Peminjaman_${state.loginYear}.xlsx`, 'Laporan Aktivitas Peminjaman');
+    }
+
+    function exportReportPDF() {
+        const { jsPDF } = window.jspdf; const doc = new jsPDF('l', 'pt', 'a4');
+        let myLoans = getAccessibleLoans();
+
+        const bodyData = myLoans.map((l, i) => [i+1, l.id.split('/')[1]||l.id, l.kodeOpd, l.opd, l.peminjam, formatDateID(l.tgl), l.status === 'Selesai' ? formatDateID(l.tglKembali) : 'Belum Kembali']);
+
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+        doc.text("Laporan Aktivitas Peminjaman BPKB", doc.internal.pageSize.getWidth()/2, 40, { align: 'center' });
+        doc.text(`Tahun Anggaran ${state.loginYear}`, doc.internal.pageSize.getWidth()/2, 60, { align: 'center' });
+        
+        doc.autoTable({ 
+            head: [["NO", "ID PINJAM", "KODE OPD", "NAMA OPD", "PEMINJAM", "TGL PINJAM", "TGL KEMBALI"]],
+            body: bodyData, startY: 80, styles: { fontSize: 8 }, headStyles: { fillColor: [30, 58, 138] }
+        });
+        
+        const dataUrl = doc.output('bloburl');
+        downloadFileWithPrompt(dataUrl, `Laporan_Peminjaman_${state.loginYear}.pdf`, 'Laporan Aktivitas Peminjaman');
+    }
+
+    // --- ACCOUNTS (MANAJEMEN AKUN) ---
+    function renderAccounts(el, t) {
+        t.innerText = "Manajemen Akun & Organisasi";
+        
+        const start = (pages.accounts - 1) * itemsPerPage;
+        const paginatedAccounts = state.accounts.slice(start, start + itemsPerPage);
+        
+        const totalPages = Math.ceil(state.accounts.length / itemsPerPage) || 1;
+        const current = pages.accounts;
+        const paginationHtml = `
+            <div class="flex items-center justify-between p-4 bg-white border-t rounded-b-2xl">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Menampilkan ${(current-1)*itemsPerPage + 1} - ${Math.min(current*itemsPerPage, state.accounts.length)} dari ${state.accounts.length}</span>
+                <div class="flex gap-1">
+                    <button onclick="pages.accounts--; renderAccounts(document.getElementById('main-content'), document.getElementById('view-title'))" ${current === 1 ? 'disabled' : ''} class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold hover:bg-slate-200 disabled:opacity-50 transition-colors"><i class="fas fa-chevron-left"></i> Prev</button>
+                    <span class="px-3 py-1.5 text-xs font-bold text-slate-700">Hal ${current} / ${totalPages}</span>
+                    <button onclick="pages.accounts++; renderAccounts(document.getElementById('main-content'), document.getElementById('view-title'))" ${current === totalPages ? 'disabled' : ''} class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold hover:bg-slate-200 disabled:opacity-50 transition-colors">Next <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>`;
+
+        el.innerHTML = `
+            <div class="mb-4 flex gap-2 overflow-x-auto border-b border-slate-200">
+                <button onclick="switchAccTab('daftar')" id="tab-daftar" class="px-4 py-2 font-bold text-sm text-kem-primary border-b-2 border-kem-primary">Daftar Akun</button>
+            </div>
+
+            <div id="view-daftar-akun" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-sm border border-slate-200 h-fit sticky top-4">
+                    <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide mb-4 border-b border-slate-100 pb-3"><i class="fas fa-user-edit text-kem-primary mr-2 icon-3d"></i> Form Data Akun</h4>
+                    <div class="space-y-4 text-sm" id="acc-form">
+                        <input type="hidden" id="a-old-kode">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Pilih / Buat OPD/UPB</label>
+                            <input list="opd-list" id="a-nama" onchange="autoFillCode()" class="w-full p-2.5 border rounded-lg bg-slate-50 focus:border-kem-primary outline-none" placeholder="Ketik instansi...">
+                            <datalist id="opd-list">${state.accounts.map(a=>`<option value="${a.nama}">`).join('')}</datalist>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Kode Instansi</label><input type="text" id="a-kode" class="w-full p-2 border rounded-lg font-mono text-xs outline-none focus:border-kem-primary bg-slate-50"></div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Role Akun</label>
+                                <select id="a-role" onchange="toggleParentOpd(this.value)" class="w-full p-2 border rounded-lg bg-slate-50 font-bold text-blue-700 outline-none">
+                                    <option value="opd">OPD</option><option value="upb">UPB</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="parent-opd-container" class="hidden">
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Pilih Induk OPD</label>
+                            <input list="parent-opd-list" id="a-parent" class="w-full p-2.5 border rounded-lg bg-blue-50 border-blue-200 outline-none" placeholder="-- Pilih Dinas Induk --">
+                            <datalist id="parent-opd-list">
+                                ${state.accounts.filter(a=>a.role==='opd').map(a=>`<option value="${a.kode}">${a.nama}</option>`).join('')}
+                            </datalist>
+                        </div>
+                        <div class="border-t border-slate-100 pt-3">
+                            <h5 class="text-[10px] font-bold text-kem-primary uppercase tracking-wider mb-2">Kredensial Login</h5>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="block text-[9px] font-bold text-slate-500 mb-1">USERNAME</label><input type="text" id="a-user" class="w-full p-2 border rounded text-xs bg-slate-50 focus:border-kem-primary outline-none"></div>
+                                <div><label class="block text-[9px] font-bold text-slate-500 mb-1">PASSWORD</label>
+                                    <div class="relative"><input type="password" id="a-pass" class="w-full p-2 border rounded text-xs bg-slate-50 focus:border-kem-primary outline-none"><button type="button" onclick="togglePassword('a-pass', 'a-eye')" class="absolute right-2 top-2 text-slate-400 focus:outline-none"><i id="a-eye" class="fas fa-eye text-[10px]"></i></button></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="border-t border-slate-100 pt-3">
+                            <h5 class="text-[10px] font-bold text-kem-primary uppercase tracking-wider mb-2">Hak Akses Data Per Modul</h5>
+                            <div class="overflow-x-auto border border-slate-200 rounded-lg shadow-inner">
+                                <table class="w-full text-left text-[9px] whitespace-nowrap">
+                                    <thead class="bg-slate-100 text-slate-600 font-bold uppercase border-b">
+                                        <tr><th class="p-2">Modul</th><th class="p-2 text-center">Lht</th><th class="p-2 text-center">Tbh</th><th class="p-2 text-center">Edt</th><th class="p-2 text-center">Hps</th><th class="p-2 text-center">Ctk</th><th class="p-2 text-center">Imp</th></tr>
+                                    </thead>
+                                    <tbody id="perm-table-body" class="divide-y divide-slate-100 bg-white">
+                                        ${['inventory','loan','update','report'].map(modul => `
+                                            <tr>
+                                                <td class="p-2 font-bold uppercase">${modul}</td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-view" class="cb-custom" checked disabled></td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-add" class="cb-custom perm-cb"></td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-edit" class="cb-custom perm-cb"></td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-del" class="cb-custom perm-cb"></td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-print" class="cb-custom perm-cb"></td>
+                                                <td class="p-2 text-center"><input type="checkbox" id="perm-${modul}-imp" class="cb-custom perm-cb"></td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 flex gap-2">
+                            <button onclick="resetAccForm()" class="px-4 py-2.5 bg-slate-200 text-slate-700 font-bold rounded-lg text-xs shadow-sm hover:bg-slate-300 transition-colors">Batal</button>
+                            <button onclick="saveAccount()" class="flex-1 py-2.5 bg-kem-primary text-white font-bold rounded-lg shadow-md hover:bg-blue-800 text-xs transition-colors">Simpan Akun</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200 flex flex-col">
+                    <div class="flex justify-between items-center p-6 border-b border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide"><i class="fas fa-users text-kem-primary mr-2 icon-3d"></i> Daftar Akun OPD/UPB</h4>
+                            ${hasPerm('del', 'inventory') ? `<button onclick="bulkDelete('accounts')" class="bg-red-600 text-white px-3 py-1.5 rounded text-xs font-bold shadow hover:bg-red-700 hidden transition-colors" id="btn-del-acc"><i class="fas fa-trash mr-1"></i> Hapus Terpilih</button>` : ''}
+                        </div>
+                        <button onclick="openImportAkunModal()" class="px-4 py-2 bg-emerald-600 text-white font-bold text-[10px] uppercase rounded-lg shadow hover:bg-emerald-700 transition-colors"><i class="fas fa-file-import mr-1"></i> Import Akun</button>
+                    </div>
+                    <div class="overflow-x-auto custom-scroll">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-slate-50 font-bold text-[10px] uppercase text-slate-500 tracking-wider">
+                                <tr>
+                                    ${hasPerm('del', 'inventory') ? `<th class="p-3 w-10 text-center"><input type="checkbox" class="cb-custom" onchange="toggleAll(this, '.cb-accounts'); document.getElementById('btn-del-acc').classList.toggle('hidden', !this.checked);"></th>` : ''}
+                                    <th class="p-3">NO</th>
+                                    <th class="p-3">Kode & Instansi</th><th class="p-3">Login (User/Pass)</th><th class="p-3">Role</th><th class="p-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-slate-700">
+                                ${paginatedAccounts.map((a, i) => {
+                                    return `
+                                    <tr class="hover:bg-slate-50">
+                                        ${hasPerm('del', 'inventory') ? `<td class="p-3 text-center"><input type="checkbox" value="${a.kode}" class="cb-custom cb-accounts" onchange="document.getElementById('btn-del-acc').classList.remove('hidden')"></td>` : ''}
+                                        <td class="p-3 font-bold text-slate-500">${start + i + 1}</td>
+                                        <td class="p-3"><span class="inline-block px-1.5 py-0.5 bg-slate-800 text-white font-mono text-[10px] rounded mb-1 shadow-sm">${a.kode}</span><br><span class="font-bold text-xs whitespace-normal">${a.nama}</span></td>
+                                        <td class="p-3 text-[10px]"><div class="mb-0.5"><i class="fas fa-user text-blue-500 mr-1 w-3"></i> ${a.username}</div><div><i class="fas fa-key text-amber-500 mr-1 w-3"></i> ${a.password}</div></td>
+                                        <td class="p-3"><span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase border shadow-sm ${a.role.includes('admin')?'bg-red-50 text-red-700':a.role==='opd'?'bg-blue-50 text-blue-700':'bg-emerald-50 text-emerald-700'}">${a.role.replace('_',' ')}</span></td>
+                                        <td class="p-3 text-center">
+                                            <div class="flex justify-center gap-1.5">
+                                                <button onclick="editAccount('${a.kode}')" class="bg-blue-100 text-blue-600 hover:bg-blue-600 hover:text-white w-7 h-7 rounded shadow-sm transition-colors"><i class="fas fa-pen text-xs"></i></button>
+                                                ${a.role !== 'super_admin' ? `<button onclick="deleteAccount('${a.kode}')" class="bg-red-100 text-red-600 hover:bg-red-600 hover:text-white w-7 h-7 rounded shadow-sm transition-colors"><i class="fas fa-trash text-xs"></i></button>` : ''}
+                                            </div>
+                                        </td>
+                                    </tr>`
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ${paginationHtml}
+                </div>
+            </div>
+        `;
+    }
+
+    function switchAccTab(tab) {
+        document.getElementById('tab-daftar').className = `px-4 py-2 font-bold text-sm border-b-2 transition-colors ${tab==='daftar'?'text-kem-primary border-kem-primary':'text-slate-500 border-transparent hover:text-kem-primary'}`;
+        document.getElementById('view-daftar-akun').style.display = tab === 'daftar' ? 'grid' : 'none';
+    }
+
+    function autoFillCode() {
+        const nm = document.getElementById('a-nama').value;
+        const exist = state.accounts.find(a => a.nama === nm);
+        if(exist) {
+            document.getElementById('a-kode').value = exist.kode;
+            document.getElementById('a-role').value = exist.role;
+            document.getElementById('a-user').value = exist.username || '';
+            document.getElementById('a-pass').value = exist.password || '';
+            
+            ['inventory', 'loan', 'update', 'report'].forEach(modul => {
+                if(exist.permissions && exist.permissions[modul]) {
+                    document.getElementById(`perm-${modul}-add`).checked = exist.permissions[modul].add || false;
+                    document.getElementById(`perm-${modul}-edit`).checked = exist.permissions[modul].edit || false;
+                    document.getElementById(`perm-${modul}-del`).checked = exist.permissions[modul].del || false;
+                    document.getElementById(`perm-${modul}-print`).checked = exist.permissions[modul].print || false;
+                    document.getElementById(`perm-${modul}-imp`).checked = exist.permissions[modul].imp || false;
+                }
+            });
+            toggleParentOpd(exist.role);
+        }
+    }
+
+    function toggleParentOpd(role) {
+        document.getElementById('parent-opd-container').style.display = role === 'upb' ? 'block' : 'none';
+        if(['admin', 'super_admin'].includes(role)) {
+            document.querySelectorAll('.perm-cb').forEach(cb => cb.checked = true);
+        }
+    }
+
+    function openImportAkunModal() {
+        const html = `
+            <div class="p-5 border-b bg-slate-800 text-white flex justify-between items-center rounded-t-2xl">
+                <h3 class="text-lg font-bold tracking-wide"><i class="fas fa-file-import mr-2 text-emerald-400 icon-3d"></i> Import Akun Sistem</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6 text-sm bg-slate-50">
+                <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl mb-4 text-blue-800 shadow-sm">
+                    <p class="mb-2 font-bold text-sm">Format Template Import (.xlsx)</p>
+                    <p class="text-xs mb-3 text-slate-700">Kolom 1-5: Kode | Nama Instansi | Role (opd/upb/admin) | Username | Password<br>Kolom 6-11: Lihat | Tambah | Edit | Hapus | Cetak | Import (Isi dengan <b>Ya</b> atau <b>Tidak</b>)</p>
+                    <button onclick="downloadTemplateAkun()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded shadow hover:bg-blue-700 transition-colors"><i class="fas fa-download mr-1"></i> Unduh Template Khusus Hak Akses</button>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
+                    <label class="block text-xs font-bold text-slate-800 mb-3 uppercase border-b pb-2">Metode Import Data Akun</label>
+                    <div class="space-y-2">
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="radio" name="imp-acc-method" value="add" checked class="cb-custom w-4 h-4"> <span class="font-bold">Abaikan Jika Akun Sudah Ada</span></label>
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="radio" name="imp-acc-method" value="replace" class="cb-custom w-4 h-4"> <span class="font-bold text-red-600">Update Hak Akses & Password Jika Kode Sama</span></label>
+                    </div>
+                </div>
+                <div class="bg-white p-4 border rounded-xl shadow-sm"><label class="block text-xs font-bold mb-2 uppercase">Pilih File .xlsx</label><input type="file" id="file-import-acc" class="w-full text-xs"></div>
+            </div>
+            <div class="p-5 bg-white border-t flex justify-end">
+                <button onclick="processImportAccounts()" id="btn-do-import-acc" class="px-8 py-3 bg-emerald-600 text-white font-bold rounded-lg shadow hover:bg-emerald-700 transition-colors">Mulai Import</button>
+            </div>
+        `;
+        openModal(html);
+    }
+
+    function downloadTemplateAkun() {
+        const ws = XLSX.utils.aoa_to_sheet([
+            ["Kode Instansi", "Nama Instansi", "Role", "Username", "Password", "Lihat", "Tambah", "Edit", "Hapus", "Cetak", "Import"],
+            ["1.03", "Dinas Perhubungan", "opd", "dishub", "aset2026", "Ya", "Ya", "Ya", "Tidak", "Ya", "Tidak"]
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Template_Akun");
+        const wbout = XLSX.write(wb, {bookType:'xlsx', type:'base64'});
+        const dataUrl = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+        downloadFileWithPrompt(dataUrl, `Template_Import_Akun.xlsx`, 'Manajemen Organisasi');
+    }
+
+    function processImportAccounts() {
+        const fileInput = document.getElementById('file-import-acc');
+        if(!fileInput.files.length) return toast('Harap pilih file Excel (.xlsx)', 'error');
+        
+        document.getElementById('btn-do-import-acc').innerText = "Memproses...";
+        const method = document.querySelector('input[name="imp-acc-method"]:checked').value;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const jsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+            
+            let addedCount = 0; let updatedCount = 0;
+
+            for(let i = 1; i < jsonData.length; i++) {
+                const row = jsonData[i];
+                if(row.length < 5) continue;
+                
+                const kode = row[0].toString().trim(); const nama = row[1].toString().trim(); 
+                const roleRaw = (row[2] || '').toString().toLowerCase().trim(); 
+                const role = ['opd', 'upb', 'admin', 'super_admin'].includes(roleRaw) ? roleRaw : 'opd'; 
+                const username = String(row[3] || '').trim(); 
+                const password = String(row[4] || '').trim();
+
+                const p_view = (row[5]||'Ya').toString().toLowerCase() === 'ya';
+                const p_add = (row[6]||'Tidak').toString().toLowerCase() === 'ya';
+                const p_edit = (row[7]||'Tidak').toString().toLowerCase() === 'ya';
+                const p_del = (row[8]||'Tidak').toString().toLowerCase() === 'ya';
+                const p_print = (row[9]||'Ya').toString().toLowerCase() === 'ya';
+                const p_imp = (row[10]||'Tidak').toString().toLowerCase() === 'ya';
+                
+                const buildPerms = () => ({
+                    inventory: {view:p_view, add:p_add, edit:p_edit, del:p_del, print:p_print, imp:p_imp},
+                    loan: {view:p_view, add:p_add, edit:p_edit, del:p_del, print:p_print, imp:p_imp},
+                    update: {view:p_view, add:p_add, edit:p_edit, del:p_del, print:p_print, imp:p_imp},
+                    report: {view:p_view, add:p_add, edit:p_edit, del:p_del, print:p_print, imp:p_imp}
+                });
+
+                const parentOpd = role === 'upb' ? kode.split('.').slice(0, 2).join('.') : null;
+                
+                const existIdx = state.accounts.findIndex(a => a.kode === kode);
+                if(existIdx >= 0) {
+                    if(method === 'replace') {
+                        state.accounts[existIdx].password = password;
+                        state.accounts[existIdx].username = username;
+                        state.accounts[existIdx].permissions = buildPerms();
+                        state.accounts[existIdx].role = role;
+                        state.accounts[existIdx].parentOpd = parentOpd;
+                        updatedCount++;
+                    }
+                } else {
+                    state.accounts.push({ kode, nama, role, username, password, hp: '-', email: '-', parentOpd, permissions: buildPerms() });
+                    addedCount++;
+                }
+            }
+            saveState(); navigate('accounts'); closeModal();
+            toast(`Import Selesai: ${addedCount} Ditambah, ${updatedCount} Diupdate.`, 'success');
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    function editAccount(kode) {
+        const a = state.accounts.find(x => x.kode === kode);
+        if(!a) return;
+        document.getElementById('a-old-kode').value = a.kode;
+        document.getElementById('a-kode').value = a.kode;
+        document.getElementById('a-nama').value = a.nama;
+        document.getElementById('a-user').value = a.username || '';
+        document.getElementById('a-pass').value = a.password || '';
+        document.getElementById('a-role').value = a.role;
+        
+        ['inventory', 'loan', 'update', 'report'].forEach(modul => {
+            if(a.permissions && a.permissions[modul]) {
+                document.getElementById(`perm-${modul}-add`).checked = a.permissions[modul].add || false;
+                document.getElementById(`perm-${modul}-edit`).checked = a.permissions[modul].edit || false;
+                document.getElementById(`perm-${modul}-del`).checked = a.permissions[modul].del || false;
+                document.getElementById(`perm-${modul}-print`).checked = a.permissions[modul].print || false;
+                document.getElementById(`perm-${modul}-imp`).checked = a.permissions[modul].imp || false;
+            } else {
+                document.getElementById(`perm-${modul}-add`).checked = false;
+                document.getElementById(`perm-${modul}-edit`).checked = false;
+                document.getElementById(`perm-${modul}-del`).checked = false;
+                document.getElementById(`perm-${modul}-print`).checked = false;
+                document.getElementById(`perm-${modul}-imp`).checked = false;
+            }
+        });
+        
+        toggleParentOpd(a.role);
+    }
+
+    function resetAccForm() {
+        document.getElementById('a-old-kode').value = '';
+        document.getElementById('a-kode').value = '';
+        document.getElementById('a-nama').value = '';
+        document.getElementById('a-user').value = '';
+        document.getElementById('a-pass').value = '';
+        document.getElementById('a-role').value = 'opd';
+        document.querySelectorAll('.perm-cb').forEach(cb => cb.checked = false);
+        toggleParentOpd('opd');
+    }
+
+    function saveAccount() {
+        const oldKode = document.getElementById('a-old-kode').value;
+        const kode = document.getElementById('a-kode').value.trim();
+        const nama = document.getElementById('a-nama').value.trim();
+        const user = document.getElementById('a-user').value.trim();
+        const pass = document.getElementById('a-pass').value;
+        const role = document.getElementById('a-role').value;
+        const rawParent = document.getElementById('a-parent').value;
+        const parentOpd = role === 'upb' ? (rawParent.includes('|') ? rawParent.split('|')[0].trim() : rawParent) : null;
+        
+        if(!kode || !nama || !user || !pass) return toast('Kode, Nama, Username, dan Password wajib diisi!', 'error');
+
+        const permissions = {};
+        ['inventory', 'loan', 'update', 'report'].forEach(modul => {
+            permissions[modul] = {
+                view: true,
+                add: document.getElementById(`perm-${modul}-add`).checked,
+                edit: document.getElementById(`perm-${modul}-edit`).checked,
+                del: document.getElementById(`perm-${modul}-del`).checked,
+                print: document.getElementById(`perm-${modul}-print`).checked,
+                imp: document.getElementById(`perm-${modul}-imp`).checked
+            };
+        });
+
+        const data = { kode, nama, username: user, password: pass, role, hp: '-', email: '-', parentOpd, permissions };
+
+        if(oldKode) {
+            state.accounts[state.accounts.findIndex(x => x.kode === oldKode)] = data;
+            logAction(`Mengupdate akun ${nama}`);
+            toast('Akun diperbarui.', 'success');
+        } else {
+            if(state.accounts.some(x => x.kode === kode)) return toast('Kode Instansi sudah digunakan!', 'error');
+            if(state.accounts.some(x => x.username === user)) return toast('Username sudah digunakan!', 'error');
+            state.accounts.push(data);
+            logAction(`Membuat akun baru ${nama}`);
+            toast('Akun ditambahkan.', 'success');
+        }
+        saveState();
+        resetAccForm();
+        navigate('accounts');
+    }
+
+    function deleteAccount(kode) {
+        if(confirm(`Hapus akun ${kode}? Data login instansi ini akan hilang.`)) {
+            state.accounts = state.accounts.filter(x => x.kode !== kode);
+            logAction(`Menghapus akun ${kode}`);
+            saveState();
+            toast('Akun dihapus.', 'success');
+            navigate('accounts');
+        }
+    }
+
+    // --- PENGATURAN SISTEM & LOG AKTIVITAS ---
+    function renderSettings(el, t) {
+        t.innerText = "Pengaturan & Database";
+        
+        const start = (pages.log - 1) * itemsPerPage;
+        const paginatedLogs = state.logs.slice(start, start + itemsPerPage);
+        
+        el.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Manajemen Database & Reset -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
+                    <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide mb-5 border-b pb-3"><i class="fas fa-database text-kem-primary mr-2 icon-3d"></i> Manajemen Database Internal</h4>
+                    <div class="space-y-6 text-sm">
+                        <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl shadow-inner">
+                            <p class="font-bold text-blue-800 mb-1">Backup Database (JSON)</p>
+                            <select id="backup-scope" class="w-full p-2.5 border rounded-lg bg-white text-xs outline-none mb-2 focus:border-blue-500 shadow-sm transition-colors">
+                                <option value="all">Utama (Seluruh Data Sistem)</option>
+                                ${state.accounts.filter(a=>a.role==='opd'||a.role==='upb').map(a=>`<option value="${a.kode}">Data Khusus: ${a.nama}</option>`).join('')}
+                            </select>
+                            <button onclick="backupDatabase()" class="w-full px-4 py-2.5 bg-blue-600 text-white font-bold rounded-lg text-xs shadow hover:bg-blue-700 transition-colors"><i class="fas fa-download mr-1"></i> Unduh File Backup</button>
+                        </div>
+                        
+                        <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl shadow-inner">
+                            <p class="font-bold text-amber-800 mb-1">Import & Restore Database</p>
+                            <select id="db-import-type" class="w-full p-2.5 border rounded-lg mb-3 bg-white text-xs outline-none focus:border-amber-400 shadow-sm transition-colors">
+                                <option value="append">Menambah Data Baru (Append)</option>
+                                <option value="replace">Replace / Timpa Data Lama</option>
+                            </select>
+                            <input type="file" id="db-file" accept=".json" class="w-full text-xs mb-3 border bg-white p-2 rounded-lg shadow-sm">
+                            <button onclick="restoreDatabase()" class="w-full px-4 py-2.5 bg-amber-600 text-white font-bold rounded-lg text-xs shadow hover:bg-amber-700 transition-colors"><i class="fas fa-upload mr-1"></i> Jalankan Restore</button>
+                        </div>
+                        
+                        <div class="bg-red-50 border border-red-200 p-4 rounded-xl shadow-inner">
+                            <p class="font-bold text-red-800 mb-2"><i class="fas fa-exclamation-triangle mr-1"></i> Bersihkan Data Sistem</p>
+                            <select id="clear-scope" class="w-full p-2.5 border rounded-lg bg-white text-xs outline-none mb-3 focus:border-red-500 shadow-sm transition-colors">
+                                <option value="all">Seluruh OPD & UPB</option>
+                                ${state.accounts.filter(a=>a.role==='opd'||a.role==='upb').map(a=>`<option value="${a.kode}">Khusus Instansi: ${a.nama}</option>`).join('')}
+                            </select>
+                            <div class="flex flex-col gap-2">
+                                <button onclick="clearData('storage')" class="w-full px-3 py-2.5 bg-red-500 text-white font-bold rounded-lg text-[10px] shadow hover:bg-red-600 transition-colors"><i class="fas fa-database mr-1"></i> Bersihkan Local Storage (Teks/JSON)</button>
+                                <button onclick="clearData('files')" class="w-full px-3 py-2.5 bg-rose-600 text-white font-bold rounded-lg text-[10px] shadow hover:bg-rose-700 transition-colors"><i class="fas fa-file-image mr-1"></i> Bersihkan File Upload (PDF/Foto)</button>
+                            </div>
+                        </div>
+
+                        <div class="border-t pt-4 border-slate-100">
+                            <button onclick="downloadManual('admin')" class="w-full px-4 py-2.5 bg-slate-800 text-amber-400 font-bold rounded-lg text-xs shadow-md hover:bg-slate-900 transition-colors"><i class="fas fa-book mr-1 icon-3d"></i> Unduh Buku Manual Admin</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tampilan & Identitas -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 h-fit">
+                    <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide mb-5 border-b pb-3"><i class="fas fa-paint-brush text-kem-primary mr-2 icon-3d"></i> Pengaturan Tampilan</h4>
+                    <div class="space-y-4 text-sm mb-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-2 uppercase">URL Logo Aplikasi</label>
+                            <input type="text" id="set-logo" value="${state.settings.appLogo}" class="w-full p-2.5 border rounded-lg outline-none focus:border-kem-primary bg-slate-50 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-2 uppercase">URL Background</label>
+                            <input type="text" id="set-bg" value="${state.settings.appBg}" placeholder="URL gambar atau biarkan kosong" class="w-full p-2.5 border rounded-lg outline-none focus:border-kem-primary bg-slate-50 transition-colors">
+                        </div>
+                        <button onclick="saveVisualSettings()" class="w-full py-3 bg-kem-primary text-white font-bold rounded-lg shadow hover:bg-blue-800 mt-2 transition-colors">Simpan Tampilan</button>
+                    </div>
+                </div>
+                
+                <!-- Log Aktivitas -->
+                <div class="md:col-span-2 bg-white rounded-3xl shadow-sm border border-slate-200 flex flex-col">
+                    <h4 class="font-extrabold text-slate-800 text-sm uppercase tracking-wide border-b p-6"><i class="fas fa-history text-kem-primary mr-2 icon-3d"></i> Log Aktivitas Pengguna (Sistem)</h4>
+                    <div class="overflow-x-auto custom-scroll flex-1">
+                        <table class="w-full text-left text-sm whitespace-nowrap border-collapse">
+                            <thead class="bg-slate-50 font-bold text-[10px] uppercase text-slate-500 tracking-wider">
+                                <tr>
+                                    <th class="p-4 border-b">NO</th>
+                                    <th class="p-4 border-b">Waktu</th>
+                                    <th class="p-4 border-b">User / Instansi</th>
+                                    <th class="p-4 border-b">Aktivitas</th>
+                                    <th class="p-4 border-b text-center">Aksi Lanjutan</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${paginatedLogs.length===0 ? '<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada aktivitas</td></tr>':''}
+                                ${paginatedLogs.map((l, i) => `
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="p-4 text-xs font-bold text-slate-500">${start + i + 1}</td>
+                                    <td class="p-4 text-xs text-slate-500">${l.time}</td>
+                                    <td class="p-4 font-bold text-xs">${l.user}</td>
+                                    <td class="p-4 text-xs">${l.action}</td>
+                                    <td class="p-4 text-center">
+                                        <button onclick="editLog(${start + i})" class="text-blue-500 hover:text-blue-700 mx-1 transition-transform hover:scale-110" title="Edit Log"><i class="fas fa-edit"></i></button>
+                                        <button onclick="deleteLog(${start + i})" class="text-red-500 hover:text-red-700 mx-1 transition-transform hover:scale-110" title="Hapus Log"><i class="fas fa-trash"></i></button>
+                                    </td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ${renderPaginationUI(state.logs.length, 'log')}
+                </div>
+            </div>
+        `;
+    }
+
+    function editLog(index) {
+        const newText = prompt("Ubah keterangan aktivitas log:", state.logs[index].action);
+        if(newText !== null && newText.trim() !== "") {
+            state.logs[index].action = newText.trim();
+            saveState();
+            toast('Log berhasil diperbarui', 'success');
+            renderSettings(document.getElementById('main-content'), document.getElementById('view-title'));
+        }
+    }
+
+    function deleteLog(index) {
+        if(confirm("Apakah Anda yakin ingin menghapus log aktivitas ini?")) {
+            state.logs.splice(index, 1);
+            saveState();
+            toast('Log berhasil dihapus', 'success');
+            renderSettings(document.getElementById('main-content'), document.getElementById('view-title'));
+        }
+    }
+
+    function saveVisualSettings() {
+        state.settings.appLogo = document.getElementById('set-logo').value;
+        state.settings.appBg = document.getElementById('set-bg').value;
+        saveState(); applyVisualSettings(); logAction('Mengubah pengaturan tampilan'); toast('Tampilan disimpan.', 'success');
+    }
+
+    function backupDatabase() {
+        const scope = document.getElementById('backup-scope').value;
+        let backupData = state;
+        let filename = `Backup_EBPKB_UTAMA_${new Date().getTime()}.json`;
+
+        if (scope !== 'all') {
+            backupData = {
+                ...state,
+                vehicles: state.vehicles.filter(v => v.kodeOpd.startsWith(scope)),
+                loans: state.loans.filter(l => l.kodeOpd.startsWith(scope)),
+                accounts: state.accounts.filter(a => a.kode.startsWith(scope)),
+                logs: state.logs.filter(log => log.user.includes(scope))
+            };
+            filename = `Backup_EBPKB_${scope.replace(/\./g, '_')}_${new Date().getTime()}.json`;
+        }
+
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+        downloadFileWithPrompt(dataStr, filename, 'Manajemen Database Internal');
+        logAction(scope === 'all' ? 'Melakukan Backup Database Utama' : `Melakukan Backup Database OPD/UPB (${scope})`);
+    }
+
+    function restoreDatabase() {
+        const file = document.getElementById('db-file').files[0];
+        if(!file) return toast('Pilih file backup .json terlebih dahulu!', 'error');
+        const type = document.getElementById('db-import-type').value;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedState = JSON.parse(e.target.result);
+                if(type === 'replace') {
+                    if(!confirm('SELURUH data saat ini akan dihapus dan diganti. Lanjutkan?')) return;
+                    const keepUser = state.currentUser; state = importedState; state.currentUser = keepUser;
+                } else {
+                    if(importedState.vehicles) state.vehicles.push(...importedState.vehicles);
+                    if(importedState.accounts) { importedState.accounts.forEach(ia => { if(!state.accounts.some(sa => sa.kode === ia.kode)) state.accounts.push(ia); }); }
+                }
+                saveState(); logAction(`Restore Database Mode: ${type.toUpperCase()}`);
+                toast('Database berhasil di-restore! Memuat ulang...', 'success'); setTimeout(() => window.location.reload(), 1500);
+            } catch(err) { toast('Format file tidak valid!', 'error'); }
+        };
+        reader.readAsText(file);
+    }
+
+    async function clearData(type) {
+        const scope = document.getElementById('clear-scope').value;
+        let scopeName = scope === 'all' ? 'SELURUH Instansi' : 'Instansi Terpilih';
+        let typeName = type === 'storage' ? 'Data Teks/JSON (Local Storage)' : 'File Upload (Scan/Foto)';
+        
+        if(!confirm(`BAHAYA: Anda akan menghapus secara permanen ${typeName} untuk ${scopeName}.\n\nApakah Anda ingin melanjutkan?`)) return;
+
+        if (type === 'storage') {
+            if (scope === 'all') {
+                localStorage.removeItem('ebpkb_state');
+                toast('Local Storage Seluruh Data dibersihkan. Memuat ulang...', 'success');
+                setTimeout(() => window.location.reload(), 1500);
+            } else {
+                state.vehicles = state.vehicles.filter(v => !v.kodeOpd.startsWith(scope));
+                state.loans = state.loans.filter(l => !l.kodeOpd.startsWith(scope));
+                saveState();
+                toast(`Data Storage untuk ${scope} dibersihkan.`, 'success');
+                renderSettings(document.getElementById('main-content'), document.getElementById('view-title'));
+            }
+        } else if (type === 'files') {
+            document.getElementById('toast-msg').innerHTML = "Sedang menghapus file dari IndexDB...";
+            if (scope === 'all') {
+                await localforage.clear();
+                state.vehicles.forEach(v => {
+                    v.fileBpkb = v.filePjk1 = v.filePjk5 = v.fileBast = v.fileFisik = 'Belum';
+                    v.urlBpkb = v.urlPjk1 = v.urlPjk5 = v.urlBast = v.urlFisik = null;
+                    v.kelengkapan = 'Belum Lengkap';
+                });
+                state.loans.forEach(l => { l.file = null; l.urlFile = null; });
+                saveState();
+                toast('Seluruh File Upload berhasil dibersihkan.', 'success');
+            } else {
+                const targetsV = state.vehicles.filter(v => v.kodeOpd.startsWith(scope));
+                for(let v of targetsV) {
+                    if(v.urlBpkb) await localforage.removeItem(v.urlBpkb);
+                    if(v.urlPjk1) await localforage.removeItem(v.urlPjk1);
+                    if(v.urlPjk5) await localforage.removeItem(v.urlPjk5);
+                    if(v.urlBast) await localforage.removeItem(v.urlBast);
+                    if(v.urlFisik) await localforage.removeItem(v.urlFisik);
+                    v.fileBpkb = v.filePjk1 = v.filePjk5 = v.fileBast = v.fileFisik = 'Belum';
+                    v.urlBpkb = v.urlPjk1 = v.urlPjk5 = v.urlBast = v.urlFisik = null;
+                    v.kelengkapan = 'Belum Lengkap';
+                }
+                const targetsL = state.loans.filter(l => l.kodeOpd.startsWith(scope));
+                for(let l of targetsL) {
+                    if(l.urlFile) await localforage.removeItem(l.urlFile);
+                    l.file = null; l.urlFile = null;
+                }
+                saveState();
+                toast(`File Upload untuk instansi ${scope} dibersihkan.`, 'success');
+            }
+        }
+    }
+
+    function downloadManual(type) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'a4');
+        
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        
+        if (type === 'admin') {
+            doc.text("BUKU MANUAL LENGKAP - ADMINISTRATOR E-BPKB", 40, 50);
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            
+            let txt = "PANDUAN OPERASIONAL SISTEM UNTUK ADMIN/SUPER ADMIN\n\n" +
+                      "1. DASHBOARD & STATISTIK\n" +
+                      "   - Memantau total aset seluruh OPD dan UPB, jumlah kendaraan pinjaman, serta peringatan pajak.\n" +
+                      "   - Gunakan fitur 'Filter OPD' di kanan atas untuk melihat data secara spesifik ke satu instansi saja.\n\n" +
+                      
+                      "2. MANAJEMEN INVENTARIS KENDARAAN\n" +
+                      "   - Input Baru: Masuk ke 'Daftar BPKB', klik tombol biru '+ Tambah Data'. Isi identitas, lalu klik 'Simpan'.\n" +
+                      "   - Edit/Hapus Data: Klik tombol kuning (Edit) atau merah (Hapus) pada kolom aksi di tabel.\n" +
+                      "   - Import Massal: Gunakan file Excel (.xlsx) dengan kolom yang sesuai Template untuk memasukkan data sekaligus.\n\n" +
+                      
+                      "3. MANAJEMEN PEMINJAMAN\n" +
+                      "   - Pada menu 'Transaksi Peminjaman', setujui permohonan yang masuk menggunakan tombol 'Setujui'.\n" +
+                      "   - Klik 'Cetak' untuk mengunduh PDF Kartu Kendali.\n" +
+                      "   - Setelah selesai dipinjam, klik 'Selesaikan' agar BPKB kembali berstatus Tersedia.\n\n" +
+                      
+                      "4. UPDATE DOKUMEN\n" +
+                      "   - Perbarui STNK atau BAST secara massal maupun satuan lewat menu 'Update Pajak & BAST'.";
+                      
+            doc.text(doc.splitTextToSize(txt, 500), 40, 80);
+        } else {
+            doc.text("BUKU MANUAL LENGKAP - PENGGUNA OPD / UPB", 40, 50);
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            
+            let txt = "PANDUAN OPERASIONAL SISTEM UNTUK INSTANSI PENGGUNA BARANG\n\n" +
+                      "1. DASHBOARD\n" +
+                      "   - Pantau kondisi dokumen kelengkapan kendaraan instansi Anda. Notifikasi (Lonceng) akan menyala jika STNK akan habis masa berlakunya.\n\n" +
+                      
+                      "2. DAFTAR INVENTARIS\n" +
+                      "   - Lihat detail BPKB, Pajak, dan Foto Fisik dengan menekan tombol 'Mata' (Pratinjau).\n" +
+                      "   - Anda bisa mencetak daftar inventaris instansi Anda ke Excel atau PDF.\n\n" +
+                      
+                      "3. PENGAJUAN PINJAMAN BPKB\n" +
+                      "   - Buka menu 'Transaksi Peminjaman'.\n" +
+                      "   - Cari Nopol kendaraan, centang, lalu isi form peminjam.\n" +
+                      "   - WAJIB upload file Surat Permohonan berbentuk PDF.\n" +
+                      "   - Tekan 'Kirim Permohonan' dan tunggu admin kota menyetujuinya.";
+                      
+            doc.text(doc.splitTextToSize(txt, 500), 40, 80);
+        }
+        
+        const dataUrl = doc.output('bloburl');
+        downloadFileWithPrompt(dataUrl, `Buku_Manual_${type.toUpperCase()}.pdf`, 'Buku Panduan');
+        logAction(`Mengunduh buku manual tata cara operasional ${type}`);
+    }
+
+</script>
+
+</body>
+</html>
